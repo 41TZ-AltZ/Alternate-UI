@@ -1,0 +1,1367 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local genv = (getgenv and getgenv()) or _G
+local player = Players.LocalPlayer
+
+local DEFAULT_LOGO = "rbxassetid://90559595473272"
+local THEME_FILE = "NexaraUI_theme.json"
+local WINDOW_SIZE = Vector2.new(780, 520)
+local SIDEBAR_WIDTH = 170
+local TOPBAR_HEIGHT = 56
+local HEADER_HEIGHT = 52
+
+local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
+local function asset(id) return "rbxassetid://" .. id end
+
+local ICONS = {
+    zap = asset(130551565616516), check = asset(93898873302694), ["chevron-down"] = asset(134243273101015),
+    gauge = asset(110273524101447), clock = asset(121808839832144), search = asset(121018724060431),
+    minus = asset(118026365011536), plus = asset(111774323017047), square = asset(86304921356806), x = asset(110786993356448),
+    house = asset(98755624629571), swords = asset(81872698913435), gift = asset(109855212076373),
+    package = asset(97261141732706), ["shopping-bag"] = asset(71885477293226), anchor = asset(92181172123618),
+    box = asset(101768155599700), user = asset(81589895647169), settings = asset(80758916183665),
+    sparkles = asset(138635884129147), crosshair = asset(134242818164054), ["layout-dashboard"] = asset(139929981863901),
+    ["sliders-horizontal"] = asset(85538382643347), play = asset(135609604299893), ["circle-dot"] = asset(82947033619201),
+    folder = asset(80846616596607), ["log-in"] = asset(103768533135201), castle = asset(119275077187784),
+    skull = asset(137726256442333), ["gamepad-2"] = asset(92483947987410), flag = asset(78183383236196),
+    shield = asset(110987169760162), monitor = asset(72664649203050), clapperboard = asset(132660667070200),
+    bell = asset(97392696311902), ["refresh-cw"] = asset(138133190015277), palette = asset(86350350950064),
+    ["chevron-right"] = asset(92473583511724), type = asset(133543553793564), keyboard = asset(121474456068237),
+    activity = asset(94212016861936), copy = asset(78979572434545), ["trash-2"] = asset(109843431391323),
+    power = asset(96479131758775), list = asset(113179976918783), map = asset(95107167260947),
+    eye = asset(100033680381365), ["skip-forward"] = asset(124844823753990), lightbulb = asset(103871245626488),
+    route = asset(89968303228953), ["door-open"] = asset(91306356501736), cpu = asset(77549309870247),
+    trophy = asset(131545003268773), target = asset(87563802520297), timer = asset(85473888890506),
+    rocket = asset(87412317685854), users = asset(115398113982385), globe = asset(114238209622913),
+    star = asset(136141469398409), info = asset(124560466474914), save = asset(126116963775616),
+    lock = asset(134724289526879), ["maximize-2"] = asset(73085922906397),
+}
+
+local function iconImage(icon, fallback)
+    if type(icon) == "string" and icon:match("^rbxasset") then return icon end
+    return ICONS[icon] or ICONS[fallback] or ""
+end
+
+local BASES = {
+    Midnight = { Bg = rgb(10, 10, 10), Card = rgb(13, 13, 13), CardLine = rgb(34, 34, 34), Row = rgb(18, 18, 18), RowLine = rgb(38, 38, 38), Hover = rgb(25, 25, 25), Field = rgb(22, 22, 22), FieldLine = rgb(44, 44, 44), Off = rgb(32, 32, 32), Text = rgb(242, 242, 242), Sub = rgb(140, 140, 140), Faint = rgb(92, 92, 92), Light = false },
+    Graphite = { Bg = rgb(18, 18, 20), Card = rgb(22, 22, 25), CardLine = rgb(40, 40, 45), Row = rgb(28, 28, 32), RowLine = rgb(46, 46, 52), Hover = rgb(35, 35, 40), Field = rgb(33, 33, 38), FieldLine = rgb(54, 54, 60), Off = rgb(44, 44, 50), Text = rgb(240, 240, 243), Sub = rgb(146, 146, 156), Faint = rgb(98, 98, 108), Light = false },
+    Navy = { Bg = rgb(8, 11, 19), Card = rgb(11, 15, 26), CardLine = rgb(28, 36, 56), Row = rgb(16, 21, 35), RowLine = rgb(33, 42, 64), Hover = rgb(22, 28, 45), Field = rgb(20, 26, 42), FieldLine = rgb(40, 50, 76), Off = rgb(30, 38, 60), Text = rgb(236, 240, 248), Sub = rgb(136, 148, 172), Faint = rgb(88, 100, 124), Light = false },
+    Forest = { Bg = rgb(8, 13, 10), Card = rgb(11, 17, 13), CardLine = rgb(28, 42, 33), Row = rgb(16, 24, 19), RowLine = rgb(33, 48, 38), Hover = rgb(22, 32, 25), Field = rgb(20, 29, 23), FieldLine = rgb(40, 58, 46), Off = rgb(30, 44, 35), Text = rgb(236, 244, 238), Sub = rgb(136, 158, 142), Faint = rgb(88, 108, 94), Light = false },
+    Wine = { Bg = rgb(14, 8, 10), Card = rgb(19, 11, 14), CardLine = rgb(46, 28, 34), Row = rgb(26, 16, 19), RowLine = rgb(52, 32, 38), Hover = rgb(34, 21, 25), Field = rgb(31, 19, 23), FieldLine = rgb(62, 38, 46), Off = rgb(46, 28, 34), Text = rgb(246, 236, 239), Sub = rgb(166, 138, 146), Faint = rgb(114, 90, 98), Light = false },
+    Mocha = { Bg = rgb(15, 12, 10), Card = rgb(20, 16, 13), CardLine = rgb(44, 36, 30), Row = rgb(27, 22, 18), RowLine = rgb(50, 41, 34), Hover = rgb(35, 29, 24), Field = rgb(32, 26, 21), FieldLine = rgb(60, 49, 41), Off = rgb(44, 36, 30), Text = rgb(244, 238, 232), Sub = rgb(162, 146, 132), Faint = rgb(110, 98, 88), Light = false },
+    Paper = { Bg = rgb(242, 242, 240), Card = rgb(250, 250, 248), CardLine = rgb(224, 224, 220), Row = rgb(255, 255, 255), RowLine = rgb(228, 228, 224), Hover = rgb(244, 244, 241), Field = rgb(246, 246, 244), FieldLine = rgb(220, 220, 216), Off = rgb(222, 222, 218), Text = rgb(24, 24, 26), Sub = rgb(110, 110, 116), Faint = rgb(160, 160, 166), Light = true },
+}
+local BASE_ORDER = { "Midnight", "Graphite", "Navy", "Forest", "Wine", "Mocha", "Paper" }
+
+local ACCENTS = {
+    Amber = rgb(245, 165, 36), Orange = rgb(249, 115, 22), Crimson = rgb(220, 38, 38), Rose = rgb(244, 63, 94),
+    Pink = rgb(236, 72, 153), Fuchsia = rgb(192, 38, 211), Violet = rgb(139, 92, 246), Indigo = rgb(99, 102, 241),
+    Blue = rgb(59, 130, 246), Sky = rgb(14, 165, 233), Cyan = rgb(6, 182, 212), Teal = rgb(20, 184, 166),
+    Emerald = rgb(16, 185, 129), Lime = rgb(132, 204, 22), Gold = rgb(234, 179, 8), Silver = rgb(203, 213, 225),
+}
+local ACCENT_ORDER = { "Amber", "Orange", "Crimson", "Rose", "Pink", "Fuchsia", "Violet", "Indigo", "Blue", "Sky", "Cyan", "Teal", "Emerald", "Lime", "Gold", "Silver" }
+local DARK_INK = { Lime = true, Gold = true, Silver = true }
+
+local Theme = {}
+local Painted = setmetatable({}, { __mode = "k" })
+local Role = setmetatable({}, {
+    __index = function(cache, name)
+        local token = { themeRole = name }
+        rawset(cache, name, token)
+        return token
+    end,
+})
+
+local function applyTheme(baseName, accentName)
+    Theme.base = BASES[baseName] and baseName or "Midnight"
+    Theme.accent = ACCENTS[accentName] and accentName or "Amber"
+    for key, color in BASES[Theme.base] do Theme[key] = color end
+    local accent = ACCENTS[Theme.accent]
+    Theme.Accent = accent
+    Theme.AccentHi = accent:Lerp(Color3.new(1, 1, 1), 0.18)
+    Theme.AccentLo = accent:Lerp(Color3.new(0, 0, 0), 0.18)
+    Theme.AccentInk = DARK_INK[Theme.accent] and rgb(20, 20, 20) or rgb(255, 255, 255)
+    Theme.Knob = rgb(255, 255, 255)
+    Theme.Danger = rgb(239, 84, 84)
+    Theme.Online = rgb(74, 222, 128)
+    Theme.Mention = rgb(239, 84, 84)
+end
+
+local function loadSavedTheme()
+    local ok, saved = pcall(function() return HttpService:JSONDecode(readfile(THEME_FILE)) end)
+    if ok and type(saved) == "table" then return saved.base, saved.accent end
+    return nil, nil
+end
+applyTheme(loadSavedTheme())
+
+local function saveTheme()
+    local ok, err = pcall(writefile, THEME_FILE, HttpService:JSONEncode({ base = Theme.base, accent = Theme.accent }))
+    if not ok then warn("[Nexara UI] theme save: " .. tostring(err)) end
+end
+
+local function repaintInstances()
+    for instance, props in Painted do
+        for prop, role in props do instance[prop] = Theme[role] end
+    end
+end
+
+local SANS = "rbxasset://fonts/families/Montserrat.json"
+local FONT = {
+    regular = Font.new(SANS, Enum.FontWeight.Regular),
+    medium = Font.new(SANS, Enum.FontWeight.Medium),
+    semibold = Font.new(SANS, Enum.FontWeight.SemiBold),
+    bold = Font.new(SANS, Enum.FontWeight.Bold),
+}
+local FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SMOOTH = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local PRESS = { [Enum.UserInputType.MouseButton1] = true, [Enum.UserInputType.Touch] = true }
+local MOVE = { [Enum.UserInputType.MouseMovement] = true, [Enum.UserInputType.Touch] = true }
+
+local function tween(target, goal, info)
+    TweenService:Create(target, info or FAST, goal):Play()
+end
+
+local function animate(target, goal, instant)
+    if not instant then return tween(target, goal) end
+    for key, value in goal do target[key] = value end
+end
+
+-- สร้าง instance และผูกสีกับ theme (ค่า Role.X)
+local function create(className, props)
+    local instance = Instance.new(className)
+    for key, value in props do
+        if key == "Parent" then continue end
+        if type(value) == "table" and value.themeRole then
+            Painted[instance] = Painted[instance] or {}
+            Painted[instance][key] = value.themeRole
+            value = Theme[value.themeRole]
+        end
+        instance[key] = value
+    end
+    instance.Parent = props.Parent
+    return instance
+end
+
+local function round(parent, radius)
+    return create("UICorner", { CornerRadius = UDim.new(0, radius or 8), Parent = parent })
+end
+
+local function outline(parent, role, transparency)
+    return create("UIStroke", {
+        Color = role or Role.RowLine, Transparency = transparency or 0,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = parent,
+    })
+end
+
+local function pad(parent, x, y)
+    return create("UIPadding", {
+        PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x),
+        PaddingTop = UDim.new(0, y), PaddingBottom = UDim.new(0, y), Parent = parent,
+    })
+end
+
+local function stack(parent, spacing, direction)
+    return create("UIListLayout", {
+        Padding = UDim.new(0, spacing or 0), FillDirection = direction or Enum.FillDirection.Vertical,
+        SortOrder = Enum.SortOrder.LayoutOrder, Parent = parent,
+    })
+end
+
+local function label(parent, props)
+    local merged = {
+        BackgroundTransparency = 1, FontFace = FONT.semibold, TextColor3 = Role.Text, TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left, Parent = parent,
+    }
+    for key, value in props do merged[key] = value end
+    return create("TextLabel", merged)
+end
+
+local function icon(parent, name, props)
+    local merged = {
+        Image = iconImage(name), BackgroundTransparency = 1, ImageColor3 = Role.Sub,
+        Size = UDim2.fromOffset(14, 14), ScaleType = Enum.ScaleType.Fit, Parent = parent,
+    }
+    for key, value in props or {} do merged[key] = value end
+    return create("ImageLabel", merged)
+end
+
+local function divider(parent, position, size)
+    return create("Frame", { BackgroundColor3 = Role.CardLine, BorderSizePixel = 0, Position = position, Size = size, Parent = parent })
+end
+
+local function hex(color)
+    return string.format("#%02X%02X%02X", color.R * 255, color.G * 255, color.B * 255)
+end
+
+local function titleCase(text)
+    text = tostring(text or "")
+    if text:match("%l") or not text:match("%u") then return text end
+    return (text:lower():gsub("(%a)([%w']*)", function(first, rest) return first:upper() .. rest end))
+end
+
+local function guiParent()
+    local ok, hidden = pcall(function() return gethui and gethui() end)
+    if ok and hidden then return hidden end
+    local okCore, core = pcall(function() return game:GetService("CoreGui") end)
+    if okCore and core then return core end
+    return player:WaitForChild("PlayerGui")
+end
+
+local Maid = {}
+Maid.__index = Maid
+
+function Maid.new() return setmetatable({ tasks = {} }, Maid) end
+
+function Maid:give(job)
+    table.insert(self.tasks, job)
+    return job
+end
+
+function Maid:clean()
+    for _, job in self.tasks do
+        if typeof(job) == "RBXScriptConnection" then job:Disconnect()
+        elseif typeof(job) == "Instance" then job:Destroy() end
+    end
+    table.clear(self.tasks)
+end
+
+local Handle = {}
+Handle.__index = Handle
+
+local function newHandle(value, callback, values)
+    return setmetatable({ Value = value, callback = callback, Values = values }, Handle)
+end
+
+function Handle:Set(value)
+    self.Value = value
+    if self.render then self.render(value) end
+    if self.callback then task.spawn(self.callback, value) end
+end
+Handle.Select = Handle.Set
+
+function Handle:Get() return self.Value end
+
+function Handle:Refresh(values)
+    self.Values = values
+    if not table.find(values, self.Value) then self.Value = values[1] end
+    if self.render then self.render(self.Value) end
+end
+
+local function fieldBox(parent, className, props)
+    local merged = {
+        BackgroundColor3 = Role.Field, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.new(1, 0, 0, 30), Parent = parent,
+    }
+    for key, value in props or {} do merged[key] = value end
+    local box = create(className, merged)
+    round(box, 8)
+    return box, outline(box, Role.FieldLine)
+end
+
+local function pulse(row)
+    row.BackgroundColor3 = Theme.Accent:Lerp(Theme.Row, 0.7)
+    tween(row, { BackgroundColor3 = Theme.Hover }, SMOOTH)
+end
+
+local function decimalsOf(step)
+    local fraction = tostring(step):match("%.(%d+)$")
+    return fraction and #fraction or 0
+end
+
+local function snap(raw, range)
+    local snapped = range.min + math.floor((raw - range.min) / range.step + 0.5) * range.step
+    snapped = math.clamp(snapped, range.min, range.max)
+    return tonumber(string.format("%." .. range.decimals .. "f", snapped))
+end
+
+local function buildToggle(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 44, "zap", function() handle:Set(not handle.Value) end)
+    local track = create("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(44, 24), Parent = control })
+    round(track, 12)
+    local stroke = outline(track, Role.FieldLine)
+    local knob = create("Frame", { BackgroundColor3 = Role.Knob, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(18, 18), Parent = track })
+    round(knob, 9)
+    handle.render = function(on, instant)
+        animate(track, { BackgroundColor3 = on and Theme.Accent or Theme.Off }, instant)
+        animate(knob, { Position = UDim2.new(0, on and 23 or 3, 0.5, 0) }, instant)
+        stroke.Transparency = on and 1 or 0
+    end
+    handle.render(handle.Value, true)
+    return row
+end
+
+local function buildButton(kit, parent, tab, spec, handle)
+    local callback = handle.callback
+    local row, control
+    row, control = kit:row(parent, tab, spec, 18, "check", callback and function()
+        pulse(row)
+        task.spawn(callback)
+    end or nil)
+    if not callback then return row end
+    icon(control, "check", {
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+        ImageColor3 = spec.Danger and Role.Danger or Role.Accent,
+    })
+    return row
+end
+
+local function buildParagraph(_, parent, tab, spec)
+    local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = parent })
+    round(row, 8)
+    outline(row)
+    pad(row, 12, 9)
+    stack(row, 3)
+    label(row, { Text = tostring(spec.Title or ""), Size = UDim2.new(1, 0, 0, 16) })
+    label(row, {
+        Text = tostring(spec.Desc or ""), FontFace = FONT.medium, TextSize = 11, TextColor3 = Role.Sub, TextWrapped = true,
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1,
+    })
+    table.insert(tab.rows, { frame = row, box = parent, key = string.lower(tostring(spec.Title or "") .. " " .. tostring(spec.Desc or "")) })
+    return row
+end
+
+local function buildInput(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 150, "type")
+    local field, stroke = fieldBox(control, "Frame", { ClipsDescendants = true })
+    local box = create("TextBox", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0),
+        FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Text, Text = tostring(handle.Value or ""),
+        PlaceholderText = spec.Placeholder or "", PlaceholderColor3 = Role.Faint,
+        ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, Parent = field,
+    })
+    handle.box = box
+    handle.render = function(value) box.Text = tostring(value or "") end
+    box.Focused:Connect(function() tween(stroke, { Color = Theme.Accent }) end)
+    box.FocusLost:Connect(function()
+        tween(stroke, { Color = Theme.FieldLine })
+        handle:Set(box.Text)
+    end)
+    return row
+end
+
+local function sliderParts(control, boxWidth)
+    local valueBox = fieldBox(control, "Frame", {
+        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(boxWidth, 28),
+    })
+    local valueText = label(valueBox, { FontFace = FONT.bold, TextSize = 12, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+    local hit = create("TextButton", {
+        Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(1, -(boxWidth + 20), 0, 20), Parent = control,
+    })
+    local bar = create("Frame", { BackgroundColor3 = Role.Off, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 4), Parent = hit })
+    round(bar, 2)
+    local fill = create("Frame", { BackgroundColor3 = Role.Accent, Size = UDim2.fromScale(0, 1), Parent = bar })
+    round(fill, 2)
+    local knob = create("Frame", { BackgroundColor3 = Role.Accent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(14, 14), Parent = bar })
+    round(knob, 7)
+    return { valueText = valueText, hit = hit, bar = bar, fill = fill, knob = knob }
+end
+
+-- slider ใช้ตัวจับ pointer ร่วมกับทั้งหน้าต่าง
+local function buildSlider(kit, parent, tab, spec, handle)
+    local bounds = spec.Value or {}
+    local step = spec.Step or 1
+    local range = { min = bounds.Min or 0, max = bounds.Max or 100, step = step, decimals = decimalsOf(step) }
+    local suffix = spec.Suffix and spec.Suffix ~= "" and (" " .. tostring(spec.Suffix)) or ""
+    local row, control = kit:row(parent, tab, spec, 190, "gauge")
+    local parts = sliderParts(control, suffix ~= "" and 64 or 44)
+    handle.render = function(value)
+        local alpha = (value - range.min) / math.max(range.max - range.min, 1e-6)
+        parts.fill.Size = UDim2.fromScale(alpha, 1)
+        parts.knob.Position = UDim2.fromScale(alpha, 0.5)
+        parts.valueText.Text = string.format("%." .. range.decimals .. "f", value) .. suffix
+    end
+    handle.Value = snap(tonumber(handle.Value) or range.min, range)
+    handle.render(handle.Value)
+    local function fromPointer(x)
+        local alpha = math.clamp((x - parts.bar.AbsolutePosition.X) / math.max(parts.bar.AbsoluteSize.X, 1), 0, 1)
+        local value = snap(range.min + alpha * (range.max - range.min), range)
+        if value == handle.Value then return end
+        handle.Value = value
+        handle.render(value)
+    end
+    parts.hit.InputBegan:Connect(function(input)
+        if not PRESS[input.UserInputType] then return end
+        fromPointer(input.Position.X)
+        kit:beginDrag(function(position) fromPointer(position.X) end, function() handle:Set(handle.Value) end)
+    end)
+    return row
+end
+
+local function buildDropdown(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 148, "chevron-down")
+    local button = fieldBox(control, "TextButton", { Text = "", AutoButtonColor = false })
+    local current = label(button, {
+        FontFace = FONT.medium, TextSize = 12, Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -36, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    icon(button, "chevron-down", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(12, 12) })
+    handle.render = function(value) current.Text = tostring(value or "-") end
+    handle.render(handle.Value)
+    button.MouseButton1Click:Connect(function() kit:openDropdown(button, handle) end)
+    return row
+end
+
+local function buildKeybind(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 110, "keyboard")
+    local button = fieldBox(control, "TextButton", {
+        AutoButtonColor = false, FontFace = FONT.bold, TextSize = 12, TextColor3 = Role.Accent, Text = tostring(handle.Value),
+    })
+    handle.render = function(value) button.Text = tostring(value) end
+    button.MouseButton1Click:Connect(function()
+        button.Text = "..."
+        kit:captureKey(function(keyCode) handle:Set(keyCode.Name) end)
+    end)
+    return row
+end
+
+local function buildStat(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 130, "activity")
+    local value = label(control, {
+        FontFace = FONT.bold, TextSize = 12, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Right,
+        Size = UDim2.fromScale(1, 1), Text = tostring(handle.Value or "-"), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    handle.render = function(text) value.Text = tostring(text) end
+    return row
+end
+
+local Group = {}
+Group.__index = Group
+
+function Group:push(build, spec, handle)
+    self.count += 1
+    table.insert(self.kit.handles, handle)
+    if self.list then
+        handle.row = build(self.kit, self.list, self.tab, spec, handle)
+        handle.row.LayoutOrder = self.count
+    else
+        table.insert(self.entries, { build = build, spec = spec, handle = handle, order = self.count })
+    end
+    return handle
+end
+
+function Group:Stat(spec) return self:push(buildStat, spec, newHandle(spec.Value)) end
+function Group:Toggle(spec) return self:push(buildToggle, spec, newHandle(spec.Value and true or false, spec.Callback)) end
+function Group:Button(spec) return self:push(buildButton, spec, newHandle(nil, spec.Callback)) end
+function Group:Paragraph(spec) return self:push(buildParagraph, spec, newHandle(spec.Desc)) end
+function Group:Input(spec) return self:push(buildInput, spec, newHandle(spec.Value or "", spec.Callback)) end
+function Group:Slider(spec) return self:push(buildSlider, spec, newHandle((spec.Value or {}).Default, spec.Callback)) end
+function Group:Keybind(spec) return self:push(buildKeybind, spec, newHandle(tostring(spec.Value or "None"), spec.Callback)) end
+
+function Group:Dropdown(spec)
+    local values = spec.Values or {}
+    return self:push(buildDropdown, spec, newHandle(spec.Value or values[1], spec.Callback, values))
+end
+
+local Kit = {}
+Kit.__index = Kit
+
+function Kit:beginDrag(onMove, onRelease)
+    self.pointer.move, self.pointer.release = onMove, onRelease
+end
+
+-- ตัวจับ pointer / คีย์ลัด ชุดเดียวทั้งหน้าต่าง
+function Kit:bindInput()
+    local pointer = self.pointer
+    self.maid:give(UserInputService.InputChanged:Connect(function(input)
+        if pointer.move and MOVE[input.UserInputType] then pointer.move(input.Position) end
+    end))
+    self.maid:give(UserInputService.InputEnded:Connect(function(input)
+        if not pointer.move or not PRESS[input.UserInputType] then return end
+        local release = pointer.release
+        pointer.move, pointer.release = nil, nil
+        if release then release() end
+    end))
+    self.maid:give(UserInputService.InputBegan:Connect(function(input, processed)
+        if processed or input.KeyCode ~= self.toggleKey then return end
+        if os.clock() - self.capturedAt < 0.3 then return end
+        self:Toggle()
+    end))
+end
+
+function Kit:makeDraggable(grip, target, onClick)
+    grip.InputBegan:Connect(function(input)
+        if not PRESS[input.UserInputType] then return end
+        local origin, startPos, moved = input.Position, target.Position, false
+        self:beginDrag(function(position)
+            local delta = position - origin
+            if not moved and delta.Magnitude < 5 then return end
+            moved = true
+            target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end, function()
+            if not moved and onClick then onClick() end
+        end)
+    end)
+end
+
+function Kit:captureKey(onKey)
+    if self.keyCapture then self.keyCapture:Disconnect() end
+    self.keyCapture = UserInputService.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        self.keyCapture:Disconnect()
+        self.keyCapture = nil
+        self.capturedAt = os.clock()
+        onKey(input.KeyCode)
+    end)
+end
+
+function Kit:windowButton(parent, iconName, offsetX, onClick)
+    local button = create("TextButton", {
+        Text = "", AutoButtonColor = false, BackgroundColor3 = Role.Row, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, offsetX, 0.5, 0), Size = UDim2.fromOffset(30, 30), Parent = parent,
+    })
+    round(button, 8)
+    outline(button, Role.FieldLine)
+    local glyph = icon(button, iconName, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageColor3 = Role.Text })
+    button.MouseEnter:Connect(function() tween(button, { BackgroundColor3 = Theme.Hover }) end)
+    button.MouseLeave:Connect(function() tween(button, { BackgroundColor3 = Theme.Row }) end)
+    button.MouseButton1Click:Connect(onClick)
+    return button, glyph
+end
+
+function Kit:buildBrand(side, opts)
+    local grip = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 70), Parent = side })
+    self:makeDraggable(grip, self.main)
+    local box = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(40, 40), Parent = side })
+    round(box, 10)
+    outline(box)
+    create("ImageLabel", {
+        Image = self.logo, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Parent = box,
+    })
+    label(side, { Text = self.title, FontFace = FONT.bold, TextSize = 15, Position = UDim2.fromOffset(64, 19), Size = UDim2.new(1, -72, 0, 18) })
+    label(side, {
+        Text = opts.subtitle or "", FontFace = FONT.medium, TextSize = 11, TextColor3 = Role.Sub,
+        Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -72, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    divider(side, UDim2.fromOffset(14, 70), UDim2.new(1, -28, 0, 1))
+    label(side, {
+        Text = "NAVIGATION", FontFace = FONT.semibold, TextSize = 10, TextColor3 = Role.Sub,
+        Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 12),
+    })
+end
+
+function Kit:buildUserCard(side, opts)
+    local card = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.new(0, 10, 1, -92), Size = UDim2.new(1, -20, 0, 52), Parent = side })
+    round(card, 10)
+    outline(card)
+    local avatar = create("ImageLabel", { BackgroundColor3 = Role.Field, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(32, 32), Parent = card })
+    round(avatar, 16)
+    label(card, {
+        Text = player.DisplayName, FontFace = FONT.bold, TextSize = 12, Position = UDim2.fromOffset(50, 10),
+        Size = UDim2.new(1, -58, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    label(card, {
+        Text = "@" .. player.Name, FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Mention,
+        Position = UDim2.fromOffset(50, 28), Size = UDim2.new(1, -58, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    label(side, {
+        Text = self.title .. " · " .. (opts.subtitle or "Hub"), FontFace = FONT.medium, TextSize = 9, TextColor3 = Role.Faint,
+        Position = UDim2.new(0, 16, 1, -30), Size = UDim2.new(1, -32, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    task.spawn(function()
+        local ok, image = pcall(Players.GetUserThumbnailAsync, Players, player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        if ok and avatar.Parent then avatar.Image = image end
+    end)
+end
+
+function Kit:buildSidebar(opts)
+    local side = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0), Parent = self.main })
+    divider(side, UDim2.new(1, 0, 0, 0), UDim2.new(0, 1, 1, 0))
+    self:buildBrand(side, opts)
+    self.nav = create("ScrollingFrame", {
+        BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 102), Size = UDim2.new(1, 0, 1, -202),
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
+        ScrollBarImageColor3 = Role.Accent, Parent = side,
+    })
+    create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 2), Parent = self.nav })
+    stack(self.nav, 4)
+    self:buildUserCard(side, opts)
+end
+
+function Kit:buildStatus(bar)
+    self.fpsLabel = label(bar, {
+        RichText = true, Text = "FPS", FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Sub,
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -208, 0.5, 0), Size = UDim2.fromOffset(64, 16),
+        TextXAlignment = Enum.TextXAlignment.Right,
+    })
+    label(bar, {
+        Text = "|", FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Faint, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -190, 0.5, 0), Size = UDim2.fromOffset(8, 16), TextXAlignment = Enum.TextXAlignment.Center,
+    })
+    local dot = create("Frame", { BackgroundColor3 = Role.Online, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -170, 0.5, 0), Size = UDim2.fromOffset(6, 6), Parent = bar })
+    round(dot, 3)
+    label(bar, {
+        Text = "Online", FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Online, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -120, 0.5, 0), Size = UDim2.fromOffset(44, 16),
+    })
+end
+
+function Kit:buildTopbar()
+    local left = SIDEBAR_WIDTH + 1
+    local bar = create("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -left, 0, TOPBAR_HEIGHT), Parent = self.main })
+    self:makeDraggable(bar, self.main)
+    local search = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.fromOffset(18, 11), Size = UDim2.new(1, -310, 0, 34), Parent = bar })
+    round(search, 10)
+    outline(search, Role.FieldLine)
+    icon(search, "search", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), ImageColor3 = Role.Faint })
+    self.searchBox = create("TextBox", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -72, 1, 0), Text = "",
+        FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Text, PlaceholderText = "Search features, settings, or help...",
+        PlaceholderColor3 = Role.Faint, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center, Parent = search,
+    })
+    self.searchBox:GetPropertyChangedSignal("Text"):Connect(function() self:applySearch(self.searchBox.Text) end)
+    self:buildStatus(bar)
+    self:windowButton(bar, "minus", -86, function() self:setVisible(false) end)
+    self:windowButton(bar, "square", -50, function() self:toggleMaximize() end)
+    self:windowButton(bar, "x", -14, function() self:unload() end)
+end
+
+function Kit:buildContent()
+    local left = SIDEBAR_WIDTH + 1
+    divider(self.main, UDim2.fromOffset(left, TOPBAR_HEIGHT), UDim2.new(1, -left, 0, 1))
+    self.headerTitle = label(self.main, { FontFace = FONT.bold, TextSize = 15, Position = UDim2.fromOffset(left + 20, TOPBAR_HEIGHT + 11), Size = UDim2.new(1, -left - 40, 0, 18) })
+    self.headerDesc = label(self.main, {
+        FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub, Position = UDim2.fromOffset(left + 20, TOPBAR_HEIGHT + 30),
+        Size = UDim2.new(1, -left - 40, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local top = TOPBAR_HEIGHT + HEADER_HEIGHT
+    divider(self.main, UDim2.fromOffset(left, top), UDim2.new(1, -left, 0, 1))
+    self.pages = create("Frame", {
+        BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(left, top + 1),
+        Size = UDim2.new(1, -left, 1, -(top + 1)), Parent = self.main,
+    })
+end
+
+function Kit:buildPopup()
+    self.scrim = create("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 50, Parent = self.gui })
+    self.popup = create("ScrollingFrame", {
+        BackgroundColor3 = Role.Row, BorderSizePixel = 0, Visible = false, ZIndex = 51, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, ScrollBarImageColor3 = Role.Accent, Parent = self.gui,
+    })
+    round(self.popup, 8)
+    outline(self.popup, Role.FieldLine)
+    pad(self.popup, 4, 4)
+    stack(self.popup, 2)
+    self.popupPool = {}
+    self.scrim.MouseButton1Click:Connect(function() self:closeDropdown() end)
+end
+
+function Kit:popupOption(index)
+    local option = self.popupPool[index]
+    if option then return option end
+    option = create("TextButton", {
+        AutoButtonColor = false, BackgroundColor3 = Role.Hover, BackgroundTransparency = 1, FontFace = FONT.medium, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = index, Parent = self.popup,
+    })
+    round(option, 6)
+    pad(option, 10, 0)
+    option.MouseEnter:Connect(function() option.BackgroundTransparency = 0 end)
+    option.MouseLeave:Connect(function() option.BackgroundTransparency = 1 end)
+    option.MouseButton1Click:Connect(function()
+        local handle = self.popupHandle
+        self:closeDropdown()
+        if handle and handle.Values[index] ~= nil then handle:Select(handle.Values[index]) end
+    end)
+    self.popupPool[index] = option
+    return option
+end
+
+-- dropdown ทุกตัวใช้ popup เดียวกัน
+function Kit:openDropdown(anchor, handle)
+    local values = handle.Values or {}
+    for index, choice in values do
+        local option = self:popupOption(index)
+        option.Text = tostring(choice)
+        option.TextColor3 = choice == handle.Value and Theme.Accent or Theme.Text
+        option.Visible = true
+    end
+    for index = #values + 1, #self.popupPool do self.popupPool[index].Visible = false end
+    local position, size = anchor.AbsolutePosition, anchor.AbsoluteSize
+    self.popup.Position = UDim2.fromOffset(position.X, position.Y + size.Y + 4)
+    self.popup.Size = UDim2.fromOffset(math.max(size.X, 150), math.min(#values * 30 + 8, 230))
+    self.popupHandle = handle
+    self.popup.CanvasPosition = Vector2.zero
+    self.scrim.Visible, self.popup.Visible = true, true
+end
+
+function Kit:closeDropdown()
+    self.popupHandle = nil
+    self.scrim.Visible, self.popup.Visible = false, false
+end
+
+function Kit:buildToasts()
+    self.toastHolder = create("Frame", {
+        BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16),
+        Size = UDim2.new(0, 280, 1, -32), Parent = self.gui,
+    })
+    stack(self.toastHolder, 8).VerticalAlignment = Enum.VerticalAlignment.Bottom
+end
+
+function Kit:buildToggleButton()
+    local button = create("ImageButton", {
+        AutoButtonColor = false, BackgroundColor3 = Role.Card, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0, 48, 0.5, 0), Size = UDim2.fromOffset(48, 48), Parent = self.gui,
+    })
+    round(button, 12)
+    local ring = outline(button, Role.Accent, 0.35)
+    ring.Thickness = 1.5
+    create("ImageLabel", {
+        Image = self.logo, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.64, 0.64), Parent = button,
+    })
+    button.MouseEnter:Connect(function() tween(ring, { Transparency = 0 }) end)
+    button.MouseLeave:Connect(function() tween(ring, { Transparency = 0.35 }) end)
+    self:makeDraggable(button, button, function() self:Toggle() end)
+    self.toggleButton = button
+end
+
+local function viewport()
+    local camera = workspace.CurrentCamera
+    return camera and camera.ViewportSize or Vector2.new(1280, 720)
+end
+
+local function fitScale()
+    local size = viewport()
+    return math.clamp(math.min(size.X / (WINDOW_SIZE.X + 40), size.Y / (WINDOW_SIZE.Y + 40)), 0.55, 1)
+end
+
+function Kit:toggleMaximize()
+    self.maximized = not self.maximized
+    local size = WINDOW_SIZE
+    if self.maximized then
+        local screen = viewport() / self.scale.Scale
+        size = Vector2.new(math.max(WINDOW_SIZE.X, screen.X * 0.86), math.max(WINDOW_SIZE.Y, screen.Y * 0.84))
+    end
+    tween(self.main, { Size = UDim2.fromOffset(size.X, size.Y), Position = UDim2.fromScale(0.5, 0.5) }, SMOOTH)
+end
+
+function Kit:buildShell(opts)
+    self.gui = self.maid:give(create("ScreenGui", {
+        Name = opts.guiName or "Nexara", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 100,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    }))
+    self.main = create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(WINDOW_SIZE.X, WINDOW_SIZE.Y), BackgroundColor3 = Role.Bg, Parent = self.gui,
+    })
+    round(self.main, 14)
+    local border = outline(self.main, Role.Accent, 0.45)
+    border.Thickness = 1.2
+    self.baseScale = fitScale()
+    self.scale = create("UIScale", { Scale = self.baseScale, Parent = self.main })
+    self:buildSidebar(opts)
+    self:buildTopbar()
+    self:buildContent()
+    self:buildPopup()
+    self:buildToasts()
+    self:buildToggleButton()
+    self.gui.Parent = guiParent()
+    self:startFps()
+end
+
+function Kit:renderFps()
+    local value = self.fps and tostring(self.fps) or "--"
+    self.fpsLabel.Text = ("FPS <font color=\"%s\">%s</font>"):format(hex(Theme.Accent), value)
+end
+
+function Kit:startFps()
+    if self.fpsConn then return end
+    local frames, elapsed = 0, 0
+    self:renderFps()
+    self.fpsConn = RunService.Heartbeat:Connect(function(dt)
+        frames += 1
+        elapsed += dt
+        if elapsed < 1 then return end
+        self.fps = math.floor(frames / elapsed + 0.5)
+        self:renderFps()
+        frames, elapsed = 0, 0
+    end)
+end
+
+function Kit:stopFps()
+    if not self.fpsConn then return end
+    self.fpsConn:Disconnect()
+    self.fpsConn = nil
+end
+
+function Kit:setVisible(on)
+    if self.destroyed then return end
+    self.visible = on
+    self:closeDropdown()
+    self.main.Visible = on
+    if not on then
+        self:stopFps()
+        return
+    end
+    self.scale.Scale = self.baseScale * 0.96
+    tween(self.scale, { Scale = self.baseScale }, SMOOTH)
+    self:startFps()
+end
+
+function Kit:Toggle() self:setVisible(not self.visible) end
+function Kit:Open() self:setVisible(true) end
+function Kit:Close() self:setVisible(false) end
+function Kit:SetToggleKey(keyCode) self.toggleKey = keyCode end
+
+function Kit:section()
+    self.sectionCount += 1
+    return { base = self.sectionCount * 1000, count = 0 }
+end
+
+function Kit:navButton(tab, order)
+    local hasDesc = tab.desc ~= nil and tab.desc ~= ""
+    local button = create("TextButton", {
+        Text = "", AutoButtonColor = false, BackgroundColor3 = Role.Row, BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 44), LayoutOrder = order, Parent = self.nav,
+    })
+    round(button, 8)
+    local stroke = outline(button, Role.RowLine, 1)
+    local gradient = create("UIGradient", { Enabled = false, Parent = button })
+    local glyph = icon(button, tab.icon, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(16, 16) })
+    local title = label(button, {
+        Text = tab.title, FontFace = FONT.semibold, TextSize = 12, Position = UDim2.fromOffset(40, hasDesc and 8 or 14),
+        Size = UDim2.new(1, -46, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local desc = hasDesc and label(button, {
+        Text = tab.desc, FontFace = FONT.medium, TextSize = 9, Position = UDim2.fromOffset(40, 24),
+        Size = UDim2.new(1, -46, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
+    }) or nil
+    tab.nav = { button = button, stroke = stroke, gradient = gradient, glyph = glyph, title = title, desc = desc }
+    button.MouseEnter:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 0 }); stroke.Transparency = 0 end end)
+    button.MouseLeave:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 1 }); stroke.Transparency = 1 end end)
+    button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
+end
+
+-- tab ที่เลือก = พื้นไล่สี accent แบบในรูปตัวอย่าง
+function Kit:paintNav(tab, active)
+    local nav = tab.nav
+    nav.gradient.Enabled = active
+    nav.gradient.Color = ColorSequence.new(Theme.AccentHi, Theme.AccentLo)
+    nav.button.BackgroundColor3 = active and Color3.new(1, 1, 1) or Theme.Row
+    nav.button.BackgroundTransparency = active and 0 or 1
+    nav.stroke.Transparency = 1
+    nav.title.TextColor3 = active and Theme.AccentInk or Theme.Text
+    nav.glyph.ImageColor3 = active and Theme.AccentInk or Theme.Sub
+    if nav.desc then nav.desc.TextColor3 = active and Theme.AccentInk:Lerp(Theme.Accent, 0.3) or Theme.Faint end
+end
+
+function Kit:tab(section, title, iconName, desc, order)
+    section = section or self.defaultSection or self:section()
+    self.defaultSection = self.defaultSection or section
+    section.count += 1
+    local tab = {
+        title = tostring(title or "Tab"), icon = iconName or "layout-dashboard", desc = desc,
+        groups = {}, rows = {}, order = order or (section.base + section.count),
+    }
+    table.insert(self.tabs, tab)
+    self:navButton(tab, tab.order)
+    if self.eager then self:buildPage(tab) end
+    return tab
+end
+
+function Kit:firstTab()
+    local first
+    for _, tab in self.tabs do
+        if not first or tab.order < first.order then first = tab end
+    end
+    return first
+end
+
+local function shorterColumn(tab)
+    local left, right = tab.columns[1].AbsoluteSize.Y, tab.columns[2].AbsoluteSize.Y
+    if left == right then return #tab.columns[1]:GetChildren() <= #tab.columns[2]:GetChildren() and 1 or 2 end
+    return left < right and 1 or 2
+end
+
+function Kit:group(tab, title, column)
+    column = (column == 1 or column == 2) and column or nil
+    local group = setmetatable({ kit = self, tab = tab, title = title, column = column, entries = {}, count = 0, order = #tab.groups + 1 }, Group)
+    table.insert(tab.groups, group)
+    if tab.page then self:buildGroup(group, tab.columns[column or shorterColumn(tab)]) end
+    return group
+end
+
+-- แถวแบบกล่อง: ไอคอนซ้าย ชื่อ/คำอธิบาย แล้ว control ขวา
+function Kit:row(parent, tab, spec, controlWidth, defaultIcon, onClick)
+    local title, desc = tostring(spec.Title or ""), spec.Desc
+    local hasDesc = spec.KeepDesc or (desc ~= nil and desc ~= "")
+    local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, hasDesc and 48 or 38), Parent = parent })
+    round(row, 8)
+    outline(row)
+    local textWidth = -(controlWidth + 52)
+    label(row, {
+        Text = title, FontFace = FONT.bold, TextColor3 = spec.Danger and Role.Danger or Role.Text,
+        Position = UDim2.fromOffset(36, hasDesc and 9 or 11), Size = UDim2.new(1, textWidth, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    if hasDesc then
+        label(row, {
+            Text = tostring(desc or ""), FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub,
+            Position = UDim2.fromOffset(36, 27), Size = UDim2.new(1, textWidth, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+    end
+    icon(row, iconImage(spec.Icon, defaultIcon), {
+        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), ImageColor3 = spec.Danger and Role.Danger or Role.Sub,
+    })
+    if spec.Marker then label(row, { Text = string.upper(title), Visible = false }) end
+    local sense = onClick and create("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = row }) or row
+    sense.MouseEnter:Connect(function() tween(row, { BackgroundColor3 = Theme.Hover }) end)
+    sense.MouseLeave:Connect(function() tween(row, { BackgroundColor3 = Theme.Row }) end)
+    if onClick then sense.MouseButton1Click:Connect(onClick) end
+    local control = create("Frame", {
+        BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(controlWidth, 30), ZIndex = 3, Parent = row,
+    })
+    table.insert(tab.rows, { frame = row, box = parent, key = string.lower(title .. " " .. tostring(desc or "")) })
+    return row, control
+end
+
+function Kit:collapseButton(header, list)
+    local button = create("TextButton", {
+        Text = "", AutoButtonColor = false, BackgroundColor3 = Role.Field, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(24, 24), Parent = header,
+    })
+    round(button, 6)
+    outline(button, Role.FieldLine)
+    local glyph = icon(button, "minus", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(12, 12), ImageColor3 = Role.Text })
+    button.MouseButton1Click:Connect(function()
+        list.Visible = not list.Visible
+        glyph.Image = iconImage(list.Visible and "minus" or "plus")
+    end)
+end
+
+-- การ์ดกลุ่ม: หัวข้อ + ปุ่มพับ แล้วแถวเรียงลงมา
+function Kit:buildGroup(group, column)
+    local card = create("Frame", {
+        BackgroundColor3 = Role.Card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = group.order, Parent = column,
+    })
+    round(card, 12)
+    outline(card, Role.CardLine)
+    pad(card, 10, 10)
+    stack(card, 8)
+    local header = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), Parent = card })
+    label(header, {
+        Text = titleCase(group.title), FontFace = FONT.bold, TextSize = 13, Position = UDim2.fromOffset(4, 0),
+        Size = UDim2.new(1, -36, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local list = create("Frame", {
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = card,
+    })
+    stack(list, 6)
+    self:collapseButton(header, list)
+    group.frame, group.list = card, list
+    for _, entry in group.entries do
+        entry.handle.row = entry.build(self, list, group.tab, entry.spec, entry.handle)
+        entry.handle.row.LayoutOrder = entry.order
+    end
+    group.entries = nil
+end
+
+local function newColumn(page, order)
+    local column = create("Frame", {
+        BackgroundTransparency = 1, Size = UDim2.new(0.5, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = order, Parent = page,
+    })
+    stack(column, 12)
+    return column
+end
+
+-- สร้างหน้า tab ตอนเปิดครั้งแรกเท่านั้น
+function Kit:buildPage(tab)
+    if tab.page then return end
+    local page = create("ScrollingFrame", {
+        BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Visible = false,
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Role.Accent, Parent = self.pages,
+    })
+    create("UIPadding", {
+        PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14), Parent = page,
+    })
+    stack(page, 12, Enum.FillDirection.Horizontal)
+    tab.columns = { newColumn(page, 1), newColumn(page, 2) }
+    local weight = { 0, 0 }
+    for _, group in tab.groups do
+        local side = group.column or (weight[1] <= weight[2] and 1 or 2)
+        weight[side] += #group.entries + 1
+        self:buildGroup(group, tab.columns[side])
+    end
+    tab.page = page
+end
+
+function Kit:SelectTab(target)
+    local tab = type(target) == "number" and self.tabs[target] or target
+    if not tab or self.current == tab then return end
+    if self.current then
+        self.current.page.Visible = false
+        self:paintNav(self.current, false)
+    end
+    self:buildPage(tab)
+    self.current = tab
+    tab.page.Visible = true
+    self:paintNav(tab, true)
+    self.headerTitle.Text = tab.title
+    self.headerDesc.Text = tab.desc or ""
+    self.searchBox.Text = ""
+    self:applySearch("")
+end
+
+function Kit:applySearch(query)
+    local tab = self.current
+    if not tab then return end
+    local needle = string.lower(query or "")
+    local shown = {}
+    for _, entry in tab.rows do
+        local match = needle == "" or string.find(entry.key, needle, 1, true) ~= nil
+        entry.frame.Visible = match
+        if match then shown[entry.box] = true end
+    end
+    for _, group in tab.groups do
+        if group.frame then group.frame.Visible = needle == "" or shown[group.list] == true end
+    end
+end
+
+function Kit:repaint()
+    repaintInstances()
+    for _, handle in self.handles do
+        if handle.render and handle.Value ~= nil then handle.render(handle.Value, true) end
+    end
+    for _, tab in self.tabs do self:paintNav(tab, tab == self.current) end
+    self:renderFps()
+end
+
+function Kit:notify(text, duration, title)
+    if self.destroyed then return end
+    self.toastOrder += 1
+    local card = create("Frame", {
+        BackgroundColor3 = Role.Card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        LayoutOrder = self.toastOrder, Parent = self.toastHolder,
+    })
+    round(card, 10)
+    outline(card, Role.Accent, 0.5)
+    pad(card, 14, 10)
+    stack(card, 3)
+    label(card, { Text = tostring(title or self.title), FontFace = FONT.bold, TextColor3 = Role.Accent, Size = UDim2.new(1, 0, 0, 15) })
+    label(card, {
+        Text = tostring(text), FontFace = FONT.medium, TextSize = 12, TextWrapped = true, LayoutOrder = 1,
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+    })
+    table.insert(self.toasts, card)
+    if #self.toasts > 4 then table.remove(self.toasts, 1):Destroy() end
+    task.delay(duration or 3, function()
+        local index = table.find(self.toasts, card)
+        if index then table.remove(self.toasts, index) end
+        card:Destroy()
+    end)
+end
+
+function Kit:bindToggle(box, title, desc, key, target, field)
+    local save = self.save
+    return box:Toggle({
+        Title = title, Desc = desc, Value = target[field] and true or false,
+        Callback = function(on)
+            target[field] = on
+            save(key, on)
+        end,
+    })
+end
+
+function Kit:bindDropdown(box, title, desc, options, key, target, field)
+    local save = self.save
+    return box:Dropdown({
+        Title = title, Desc = desc, Values = options, Value = target[field] or options[1],
+        Callback = function(choice)
+            target[field] = choice
+            save(key, choice)
+        end,
+    })
+end
+
+function Kit.setToggle(handle, on)
+    task.defer(handle.Set, handle, on)
+end
+
+function Kit:setTheme(baseName, accentName)
+    applyTheme(baseName, accentName)
+    saveTheme()
+    self:repaint()
+end
+
+-- เปลี่ยน theme ทันที และจำไว้ให้ทุกสคริปต์ (ส่งต่อให้หน้าต่างที่เปิดอยู่)
+local function setTheme(baseName, accentName)
+    local kit = genv.NexaraKit
+    if kit and not kit.destroyed and kit.setTheme then return kit:setTheme(baseName, accentName) end
+    applyTheme(baseName, accentName)
+    saveTheme()
+    repaintInstances()
+end
+
+function Kit:addAppearanceBox(tab)
+    local box = self:group(tab, "Appearance")
+    box:Dropdown({
+        Title = "Theme", Desc = "สีพื้นหลังของหน้าต่าง", Icon = "palette", Values = BASE_ORDER, Value = Theme.base,
+        Callback = function(name) self:setTheme(name, Theme.accent) end,
+    })
+    box:Dropdown({
+        Title = "Accent Color", Desc = "สีเน้นของปุ่ม แถบเลือก และ slider", Icon = "sparkles", Values = ACCENT_ORDER, Value = Theme.accent,
+        Callback = function(name) self:setTheme(Theme.base, name) end,
+    })
+    box:Slider({
+        Title = "UI Scale", Desc = "ย่อ / ขยายหน้าต่าง", Step = 0.05, Value = { Min = 0.55, Max = 1.3, Default = self.baseScale },
+        Callback = function(value)
+            self.baseScale = value
+            self.scale.Scale = value
+        end,
+    })
+    return box
+end
+
+function Kit:addInterfaceBox(tab, onUnload)
+    self.onUnload = onUnload
+    self:addAppearanceBox(tab)
+    local box = self:group(tab, "Interface")
+    box:Keybind({
+        Title = "Toggle Key", Desc = "ปุ่มคีย์บอร์ดเปิด / ปิดหน้าต่าง", Value = self.toggleKey.Name,
+        Callback = function(name) self:SetToggleKey(Enum.KeyCode[name]) end,
+    })
+    box:Toggle({
+        Title = "Floating Button", Desc = "ปุ่มลอยสำหรับเปิด / ปิดหน้าต่าง", Icon = "eye", Value = true,
+        Callback = function(on) self.toggleButton.Visible = on end,
+    })
+    box:Button({ Title = "Unload Script", Desc = "ปิดหน้าต่างและหยุดสคริปต์", Icon = "power", Danger = true, Callback = function() self:unload() end })
+    return box
+end
+
+local function formatUptime(seconds)
+    return ("%02d:%02d:%02d"):format(seconds // 3600, seconds % 3600 // 60, seconds % 60)
+end
+
+function Kit:refreshStats(stats, started)
+    local okPing, ping = pcall(player.GetNetworkPing, player)
+    stats.fps:Set(self.fps and (self.fps .. " FPS") or "-")
+    stats.ping:Set(okPing and ("%d ms"):format(ping * 1000) or "-")
+    stats.players:Set(("%d / %d"):format(#Players:GetPlayers(), Players.MaxPlayers))
+    stats.uptime:Set(formatUptime(math.floor(os.clock() - started)))
+end
+
+-- หน้าสรุป session อัปเดตทุก 1 วิ เฉพาะตอนเปิดดูอยู่
+function Kit:addDashboard(tab)
+    local session = self:group(tab, "Session", 1)
+    local stats = {
+        fps = session:Stat({ Title = "Framerate", Desc = "เฟรมต่อวินาที", Icon = "monitor" }),
+        ping = session:Stat({ Title = "Latency", Desc = "ping ไปเซิร์ฟเวอร์", Icon = "activity" }),
+        players = session:Stat({ Title = "Players", Desc = "ผู้เล่นในเซิร์ฟเวอร์", Icon = "users" }),
+        uptime = session:Stat({ Title = "Session", Desc = "เวลาตั้งแต่เปิดสคริปต์", Icon = "timer" }),
+    }
+    local server = self:group(tab, "Server", 2)
+    local job = string.sub(game.JobId, 1, 8)
+    server:Stat({ Title = "Place ID", Icon = "map", Value = tostring(game.PlaceId) })
+    server:Stat({ Title = "Server", Icon = "globe", Value = job ~= "" and job or "studio" })
+    server:Stat({ Title = "Account", Icon = "user", Value = "@" .. player.Name })
+    local started = os.clock()
+    task.spawn(function()
+        while not self.destroyed do
+            if self.visible and self.current == tab then self:refreshStats(stats, started) end
+            task.wait(1)
+        end
+    end)
+end
+
+function Kit:unload()
+    local callback = self.onUnload
+    self.onUnload = nil
+    if callback then task.spawn(callback) end
+    self:destroy()
+end
+
+function Kit:destroy()
+    if self.destroyed then return end
+    self.destroyed = true
+    self:stopFps()
+    if self.keyCapture then self.keyCapture:Disconnect() end
+    self.maid:clean()
+    if genv.NexaraKit == self then genv.NexaraKit = nil end
+end
+Kit.Destroy = Kit.destroy
+
+local function cleanupPrevious()
+    local previous = genv.NexaraKit
+    if previous and previous.destroy then
+        local ok, err = pcall(previous.destroy, previous)
+        if not ok then warn("[Nexara UI] cleanup: " .. tostring(err)) end
+    end
+    for _, key in { "NexaraToggleGui", "NexaraAAWindow" } do
+        local legacy = genv[key]
+        genv[key] = nil
+        if legacy then pcall(legacy.Destroy, legacy) end
+    end
+end
+
+local NexaraUI = { themes = BASE_ORDER, accents = ACCENT_ORDER, setTheme = setTheme, icons = ICONS }
+
+function NexaraUI.new(opts)
+    opts = opts or {}
+    cleanupPrevious()
+    local kit = setmetatable({
+        maid = Maid.new(), title = opts.title or "Nexara", logo = opts.logo or DEFAULT_LOGO,
+        save = opts.save or function() end, toggleKey = opts.toggleKey or Enum.KeyCode.RightControl,
+        tabs = {}, toasts = {}, handles = {}, pointer = {}, sectionCount = 0, toastOrder = 0, capturedAt = 0,
+        visible = true, eager = opts.eager == true,
+    }, Kit)
+    kit.Window = kit
+    kit:buildShell(opts)
+    kit:bindInput()
+    genv.NexaraKit = kit
+    return kit
+end
+
+local STARHUB_ICONS = {
+    Zap = "zap", Refresh = "refresh-cw", Settings = "settings", Dashboard = "layout-dashboard", Bell = "bell",
+    Check = "check", Combat = "swords", Visuals = "eye", Skull = "skull", Palette = "palette", Save = "save", Copy = "copy",
+}
+local Icons = setmetatable({ Logo = DEFAULT_LOGO }, {
+    __index = function(_, name) return ICONS[STARHUB_ICONS[name] or ""] or "" end,
+})
+
+-- handle แบบ StarHub เรียกได้ทั้ง h.Set(v) และ h:Set(v)
+local function compatHandle(handle)
+    local wrapper = { Row = handle.row }
+    local function argOf(first, second)
+        if first == wrapper then return second end
+        return first
+    end
+    wrapper.Set = function(first, second) handle:Set(argOf(first, second)) end
+    wrapper.Get = function() return handle.Value end
+    wrapper.Refresh = function(first, second) handle:Refresh(argOf(first, second)) end
+    return wrapper
+end
+
+local BoxCompat = {}
+BoxCompat.__index = BoxCompat
+
+function BoxCompat:AddToggle(title, desc, default, callback)
+    return compatHandle(self.group:Toggle({ Title = title, Desc = desc, Value = default and true or false, Callback = callback }))
+end
+
+function BoxCompat:AddSlider(title, minVal, maxVal, default, suffix, callback)
+    return compatHandle(self.group:Slider({
+        Title = title, Suffix = suffix, Step = 1,
+        Value = { Min = minVal or 0, Max = maxVal or 100, Default = default }, Callback = callback,
+    }))
+end
+
+function BoxCompat:AddDropdown(title, options, default, callback)
+    options = options or {}
+    return compatHandle(self.group:Dropdown({
+        Title = title, Values = options, Value = default or options[1], Callback = callback, Marker = true,
+    }))
+end
+BoxCompat.AddModeSelector = BoxCompat.AddDropdown
+
+function BoxCompat:AddInput(name, placeholder, default, callback)
+    local handle = self.group:Input({
+        Title = name, Desc = placeholder, Placeholder = placeholder, Value = default or "", Callback = callback, Marker = true,
+    })
+    return handle.box
+end
+
+function BoxCompat:AddActionRow(title, subtitle, iconAsset, callback)
+    return self.group:Button({ Title = title, Desc = subtitle or "", KeepDesc = true, Icon = iconAsset, Callback = callback }).row
+end
+
+function BoxCompat:AddDangerButton(title, subtitle, iconAsset, callback)
+    return self.group:Button({ Title = title, Desc = subtitle or "", KeepDesc = true, Danger = true, Icon = iconAsset, Callback = callback }).row
+end
+
+local TabCompat = {}
+TabCompat.__index = TabCompat
+
+function TabCompat:CreateGroupBox(sideOrTitle, titleOrBadge)
+    local side = string.lower(tostring(sideOrTitle or ""))
+    local sided = side == "left" or side == "right"
+    local group = self.kit:group(self.tab, tostring((sided and titleOrBadge or sideOrTitle) or ""), side == "right" and 2 or (sided and 1 or nil))
+    return setmetatable({ group = group }, BoxCompat)
+end
+
+local WindowCompat = {}
+WindowCompat.__index = WindowCompat
+
+function WindowCompat:CreateTab(cfg)
+    cfg = cfg or {}
+    self.seq += 1
+    local order = (tonumber(cfg.LayoutOrder) or 50) * 100 + self.seq
+    local tab = self.kit:tab(self.section, cfg.Title, cfg.IconId ~= "" and cfg.IconId or nil, nil, order)
+    if not self.selectQueued then
+        self.selectQueued = true
+        task.defer(function() self.kit:SelectTab(self.kit:firstTab()) end)
+    end
+    return setmetatable({ kit = self.kit, tab = tab, Page = tab.page }, TabCompat)
+end
+
+function WindowCompat:AddNavHeader() end
+function WindowCompat:Notify(cfg) self.kit:notify((cfg or {}).Content or (cfg or {}).Description or "", (cfg or {}).Duration, (cfg or {}).Title) end
+function WindowCompat:CreateDualColumnSettings(tabCompat) self.kit:addInterfaceBox(tabCompat.tab) end
+function WindowCompat:CreateDualColumnDashboard(tabCompat) self.kit:addDashboard(tabCompat.tab) end
+function WindowCompat:Toggle() self.kit:Toggle() end
+function WindowCompat:Destroy() self.kit:destroy() end
+
+local toastHost
+
+local function standaloneToasts()
+    if toastHost and toastHost.gui.Parent then return toastHost end
+    toastHost = setmetatable({ maid = Maid.new(), title = "Nexara", toasts = {}, toastOrder = 0 }, Kit)
+    toastHost.gui = toastHost.maid:give(create("ScreenGui", { Name = "NexaraToasts", ResetOnSpawn = false, DisplayOrder = 101 }))
+    toastHost:buildToasts()
+    toastHost.gui.Parent = guiParent()
+    return toastHost
+end
+
+local function notifyAny(cfg)
+    cfg = type(cfg) == "table" and cfg or { Content = tostring(cfg) }
+    local kit = genv.NexaraKit
+    if not kit or kit.destroyed then kit = standaloneToasts() end
+    kit:notify(cfg.Content or cfg.Description or "", cfg.Duration, cfg.Title)
+end
+
+local function logoFrom(value)
+    if type(value) == "string" and value:match("^rbxasset") then return value end
+    return DEFAULT_LOGO
+end
+
+-- ใช้แทน StarHub UI: สคริปต์เดิมเรียก API เดิมได้เลย
+function NexaraUI.StarHub()
+    local lib = { Icons = Icons, Settings = {} }
+    function lib:CreateWindow(cfg)
+        cfg = cfg or {}
+        local kit = NexaraUI.new({
+            title = cfg.Title or "Nexara", subtitle = cfg.SubTitle, logo = logoFrom(cfg.Logo),
+            toggleKey = cfg.ToggleKey, eager = true, guiName = "StarHubUI_Host",
+        })
+        return setmetatable({ kit = kit, section = kit:section(), seq = 0, MainWindow = kit.main, ScreenGui = kit.gui }, WindowCompat)
+    end
+    function lib:Notify(cfg) notifyAny(cfg) end
+    return lib
+end
+
+
+-- รันไฟล์นี้ตรงๆ = เปิดหน้าต่างตัวอย่าง
+local function preview()
+    local kit = NexaraUI.new({ title = "Nexara", subtitle = "Interface preview" })
+    local home = kit:tab(nil, "Overview", nil, "ตัวอย่างหน้าตา")
+    local controls = kit:group(home, "Controls", 1)
+    controls:Toggle({ Title = "Auto Start", Desc = "โหวตเริ่มเกมให้เอง", Value = true })
+    controls:Dropdown({ Title = "Difficulty", Values = { "Normal", "Hard" }, Value = "Normal" })
+    controls:Slider({ Title = "Step Delay", Step = 0.1, Suffix = "s", Value = { Min = 0, Max = 2, Default = 0.3 } })
+    controls:Input({ Title = "Macro Name", Placeholder = "default" })
+    controls:Button({ Title = "Join Now", Desc = "เข้าห้องด้วยค่าที่เลือก", Callback = function() kit:notify("Joining…", 2) end })
+    kit:addDashboard(home)
+    kit:addInterfaceBox(kit:tab(nil, "Settings", nil, "Appearance & interface"))
+    kit:SelectTab(1)
+end
+
+if ... ~= "module" then preview() end
+return NexaraUI
