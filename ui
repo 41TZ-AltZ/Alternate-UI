@@ -806,9 +806,16 @@ local function viewport()
     return camera and camera.ViewportSize or Vector2.new(1280, 720)
 end
 
+local function isMobile()
+    return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+end
+
+-- PC ใหญ่ขึ้นนิดหน่อย / มือถือย่อให้พอดีจอ
 local function fitScale()
     local size = viewport()
-    return math.clamp(math.min(size.X / (WINDOW_SIZE.X + 40), size.Y / (WINDOW_SIZE.Y + 40)), 0.55, 1)
+    local fit = math.min(size.X / (WINDOW_SIZE.X + 40), size.Y / (WINDOW_SIZE.Y + 40))
+    if isMobile() then return math.clamp(fit * 0.85, 0.45, 0.75) end
+    return math.clamp(math.min(fit, 1.1), 0.6, 1.1)
 end
 
 function Kit:toggleMaximize()
