@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint UnknownGlobal
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -66,6 +68,12 @@ local ACCENTS = {
 local ACCENT_ORDER = { "Amber", "Orange", "Crimson", "Rose", "Pink", "Fuchsia", "Violet", "Indigo", "Blue", "Sky", "Cyan", "Teal", "Emerald", "Lime", "Gold", "Silver" }
 local DARK_INK = { Lime = true, Gold = true, Silver = true }
 
+local PRESETS = {
+    Nexara = { "Navy", "Violet" }, Ocean = { "Navy", "Sky" }, Sakura = { "Wine", "Pink" }, Matcha = { "Forest", "Emerald" },
+    Latte = { "Mocha", "Gold" }, Ember = { "Midnight", "Amber" }, Mono = { "Graphite", "Silver" }, Daylight = { "Paper", "Blue" },
+}
+local PRESET_ORDER = { "Nexara", "Ocean", "Sakura", "Matcha", "Latte", "Ember", "Mono", "Daylight" }
+
 local Theme = {}
 local Painted = setmetatable({}, { __mode = "k" })
 local Role = setmetatable({}, {
@@ -77,8 +85,8 @@ local Role = setmetatable({}, {
 })
 
 local function applyTheme(baseName, accentName)
-    Theme.base = BASES[baseName] and baseName or "Midnight"
-    Theme.accent = ACCENTS[accentName] and accentName or "Amber"
+    Theme.base = BASES[baseName] and baseName or "Navy"
+    Theme.accent = ACCENTS[accentName] and accentName or "Violet"
     for key, color in BASES[Theme.base] do Theme[key] = color end
     local accent = ACCENTS[Theme.accent]
     Theme.Accent = accent
@@ -309,23 +317,24 @@ local function buildButton(kit, parent, tab, spec, handle)
     return row
 end
 
-local function buildParagraph(_, parent, tab, spec)
+local function buildParagraph(_, parent, tab, spec, handle)
     local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = parent })
     round(row, 8)
     outline(row)
     pad(row, 12, 9)
     stack(row, 3)
     label(row, { Text = tostring(spec.Title or ""), Size = UDim2.new(1, 0, 0, 16) })
-    label(row, {
+    local body = label(row, {
         Text = tostring(spec.Desc or ""), FontFace = FONT.medium, TextSize = 11, TextColor3 = Role.Sub, TextWrapped = true,
         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1,
     })
+    handle.render = function(text) body.Text = tostring(text or "") end
     table.insert(tab.rows, { frame = row, box = parent, key = string.lower(tostring(spec.Title or "") .. " " .. tostring(spec.Desc or "")) })
     return row
 end
 
 local function buildInput(kit, parent, tab, spec, handle)
-    local row, control = kit:row(parent, tab, spec, 150, "type")
+    local row, control = kit:row(parent, tab, spec, 0.42, "type")
     local field, stroke = fieldBox(control, "Frame", { ClipsDescendants = true })
     local box = create("TextBox", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0),
@@ -343,14 +352,17 @@ local function buildInput(kit, parent, tab, spec, handle)
     return row
 end
 
-local function sliderParts(control, boxWidth)
-    local valueBox = fieldBox(control, "Frame", {
-        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(boxWidth, 28),
-    })
-    local valueText = label(valueBox, { FontFace = FONT.bold, TextSize = 12, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+-- slider แบบสองชั้น: ชื่อ + ค่าอยู่บน แถบเลื่อนเต็มความกว้างอยู่ล่าง
+local function sliderParts(row, control)
+    row.Size = row.Size + UDim2.fromOffset(0, 20)
+    control.AnchorPoint, control.Position, control.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 8), UDim2.fromOffset(control.Size.X.Offset, 24)
+    local glyph = row:FindFirstChildOfClass("ImageLabel")
+    if glyph then glyph.Position = UDim2.new(0, 12, 0, 17) end
+    local valueBox = fieldBox(control, "Frame", { Size = UDim2.fromScale(1, 1) })
+    local valueText = label(valueBox, { FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
     local hit = create("TextButton", {
-        Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(1, -(boxWidth + 20), 0, 20), Parent = control,
+        Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), ZIndex = 3,
+        Position = UDim2.new(0, 36, 1, -15), Size = UDim2.new(1, -52, 0, 20), Parent = row,
     })
     local bar = create("Frame", { BackgroundColor3 = Role.Off, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 4), Parent = hit })
     round(bar, 2)
@@ -367,8 +379,8 @@ local function buildSlider(kit, parent, tab, spec, handle)
     local step = spec.Step or 1
     local range = { min = bounds.Min or 0, max = bounds.Max or 100, step = step, decimals = decimalsOf(step) }
     local suffix = spec.Suffix and spec.Suffix ~= "" and (" " .. tostring(spec.Suffix)) or ""
-    local row, control = kit:row(parent, tab, spec, 190, "gauge")
-    local parts = sliderParts(control, suffix ~= "" and 64 or 44)
+    local row, control = kit:row(parent, tab, spec, suffix ~= "" and 70 or 50, "gauge")
+    local parts = sliderParts(row, control)
     handle.render = function(value)
         local alpha = (value - range.min) / math.max(range.max - range.min, 1e-6)
         parts.fill.Size = UDim2.fromScale(alpha, 1)
@@ -393,7 +405,7 @@ local function buildSlider(kit, parent, tab, spec, handle)
 end
 
 local function buildDropdown(kit, parent, tab, spec, handle)
-    local row, control = kit:row(parent, tab, spec, 148, "chevron-down")
+    local row, control = kit:row(parent, tab, spec, 0.42, "chevron-down")
     local button = fieldBox(control, "TextButton", { Text = "", AutoButtonColor = false })
     local current = label(button, {
         FontFace = FONT.medium, TextSize = 12, Position = UDim2.fromOffset(12, 0),
@@ -419,6 +431,27 @@ local function buildKeybind(kit, parent, tab, spec, handle)
     return row
 end
 
+local function buildProgress(kit, parent, tab, spec, handle)
+    local row, control = kit:row(parent, tab, spec, 0.42, "activity")
+    local valueText = label(control, {
+        FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Right,
+        Size = UDim2.new(1, 0, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local bar = create("Frame", { BackgroundColor3 = Role.Off, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 6), Parent = control })
+    round(bar, 3)
+    local fill = create("Frame", { BackgroundColor3 = Role.Accent, Size = UDim2.fromScale(0, 1), Parent = bar })
+    round(fill, 3)
+    handle.render = function(value)
+        local amount, text = value, nil
+        if type(value) == "table" then amount, text = value[1], value[2] end
+        amount = math.clamp(tonumber(amount) or 0, 0, 1)
+        tween(fill, { Size = UDim2.fromScale(amount, 1) })
+        valueText.Text = text or (math.floor(amount * 100 + 0.5) .. "%")
+    end
+    handle.render(handle.Value)
+    return row
+end
+
 local function buildStat(kit, parent, tab, spec, handle)
     local row, control = kit:row(parent, tab, spec, 130, "activity")
     local value = label(control, {
@@ -426,6 +459,52 @@ local function buildStat(kit, parent, tab, spec, handle)
         Size = UDim2.fromScale(1, 1), Text = tostring(handle.Value or "-"), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     handle.render = function(text) value.Text = tostring(text) end
+    return row
+end
+
+local function swatchChip(grid, index, circle, onClick)
+    local chip = create("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = index, Parent = grid })
+    round(chip, circle and 11 or 6)
+    local ring = create("UIStroke", { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = chip })
+    local dot = not circle and create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(8, 8), Parent = chip,
+    }) or nil
+    if dot then round(dot, 4) end
+    chip.MouseButton1Click:Connect(onClick)
+    return { button = chip, ring = ring, dot = dot }
+end
+
+-- ตัวเลือกสีแบบกดเลือก (ใช้ในหน้า theme)
+local function buildSwatches(_, parent, tab, spec, handle)
+    local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = parent })
+    round(row, 8)
+    outline(row)
+    create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12), Parent = row })
+    stack(row, 10)
+    local head = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16), Parent = row })
+    icon(head, iconImage(spec.Icon, "palette"), { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0) })
+    label(head, { Text = tostring(spec.Title or ""), FontFace = FONT.bold, Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -120, 1, 0) })
+    local current = label(head, {
+        FontFace = FONT.semibold, TextSize = 11, TextColor3 = Role.Accent, TextXAlignment = Enum.TextXAlignment.Right,
+        AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 96, 1, 0),
+    })
+    local grid = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = row })
+    create("UIGridLayout", { CellSize = spec.ChipSize, CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+    local chips = {}
+    for index, name in handle.Values do
+        chips[name] = swatchChip(grid, index, spec.Circle, function() handle:Set(name) end)
+    end
+    handle.render = function(value)
+        current.Text = tostring(value)
+        for name, chip in chips do
+            local picked = name == value
+            spec.Paint(name, chip)
+            chip.ring.Color = picked and Theme.Text or Theme.FieldLine
+            chip.ring.Thickness = picked and 2 or 1
+        end
+    end
+    handle.render(handle.Value)
+    table.insert(tab.rows, { frame = row, box = parent, key = string.lower(tostring(spec.Title or "")) })
     return row
 end
 
@@ -444,6 +523,8 @@ function Group:push(build, spec, handle)
     return handle
 end
 
+function Group:Swatches(spec) return self:push(buildSwatches, spec, newHandle(spec.Value, spec.Callback, spec.Values)) end
+function Group:Progress(spec) return self:push(buildProgress, spec, newHandle(spec.Value or 0)) end
 function Group:Stat(spec) return self:push(buildStat, spec, newHandle(spec.Value)) end
 function Group:Toggle(spec) return self:push(buildToggle, spec, newHandle(spec.Value and true or false, spec.Callback)) end
 function Group:Button(spec) return self:push(buildButton, spec, newHandle(nil, spec.Callback)) end
@@ -593,11 +674,11 @@ function Kit:buildStatus(bar)
         Text = "|", FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Faint, AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -190, 0.5, 0), Size = UDim2.fromOffset(8, 16), TextXAlignment = Enum.TextXAlignment.Center,
     })
-    local dot = create("Frame", { BackgroundColor3 = Role.Online, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -170, 0.5, 0), Size = UDim2.fromOffset(6, 6), Parent = bar })
-    round(dot, 3)
-    label(bar, {
-        Text = "Online", FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Online, AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -120, 0.5, 0), Size = UDim2.fromOffset(44, 16),
+    self.pingDot = create("Frame", { BackgroundColor3 = Theme.Online, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -176, 0.5, 0), Size = UDim2.fromOffset(6, 6), Parent = bar })
+    round(self.pingDot, 3)
+    self.pingLabel = label(bar, {
+        Text = "-- ms", FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Sub, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -120, 0.5, 0), Size = UDim2.fromOffset(50, 16),
     })
 end
 
@@ -611,8 +692,8 @@ function Kit:buildTopbar()
     icon(search, "search", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), ImageColor3 = Role.Faint })
     self.searchBox = create("TextBox", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -72, 1, 0), Text = "",
-        FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Text, PlaceholderText = "Search features, settings, or help...",
-        PlaceholderColor3 = Role.Faint, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center, Parent = search,
+        FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Text, PlaceholderText = "Search features…",
+        PlaceholderColor3 = Role.Faint, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, Parent = search,
     })
     self.searchBox:GetPropertyChangedSignal("Text"):Connect(function() self:applySearch(self.searchBox.Text) end)
     self:buildStatus(bar)
@@ -764,9 +845,19 @@ function Kit:buildShell(opts)
     self:startFps()
 end
 
+local function pingColor(ms)
+    if ms < 120 then return Theme.Online end
+    return ms < 250 and rgb(245, 165, 36) or Theme.Danger
+end
+
 function Kit:renderFps()
     local value = self.fps and tostring(self.fps) or "--"
     self.fpsLabel.Text = ("FPS <font color=\"%s\">%s</font>"):format(hex(Theme.Accent), value)
+    local ok, ping = pcall(player.GetNetworkPing, player)
+    if not ok then return end
+    local ms = math.floor(ping * 1000 + 0.5)
+    self.pingLabel.Text = ms .. " ms"
+    self.pingDot.BackgroundColor3 = pingColor(ms)
 end
 
 function Kit:startFps()
@@ -821,7 +912,11 @@ function Kit:navButton(tab, order)
     })
     round(button, 8)
     local stroke = outline(button, Role.RowLine, 1)
-    local gradient = create("UIGradient", { Enabled = false, Parent = button })
+    local bar = create("Frame", {
+        BackgroundColor3 = Role.Accent, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(3, 20), Visible = false, Parent = button,
+    })
+    round(bar, 2)
     local glyph = icon(button, tab.icon, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(16, 16) })
     local title = label(button, {
         Text = tab.title, FontFace = FONT.semibold, TextSize = 12, Position = UDim2.fromOffset(40, hasDesc and 8 or 14),
@@ -831,23 +926,22 @@ function Kit:navButton(tab, order)
         Text = tab.desc, FontFace = FONT.medium, TextSize = 9, Position = UDim2.fromOffset(40, 24),
         Size = UDim2.new(1, -46, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
     }) or nil
-    tab.nav = { button = button, stroke = stroke, gradient = gradient, glyph = glyph, title = title, desc = desc }
+    tab.nav = { button = button, stroke = stroke, bar = bar, glyph = glyph, title = title, desc = desc }
     button.MouseEnter:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 0 }); stroke.Transparency = 0 end end)
     button.MouseLeave:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 1 }); stroke.Transparency = 1 end end)
     button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
 end
 
--- tab ที่เลือก = พื้นไล่สี accent แบบในรูปตัวอย่าง
+-- tab ที่เลือก = พื้นจางสี accent + แถบซ้าย
 function Kit:paintNav(tab, active)
     local nav = tab.nav
-    nav.gradient.Enabled = active
-    nav.gradient.Color = ColorSequence.new(Theme.AccentHi, Theme.AccentLo)
-    nav.button.BackgroundColor3 = active and Color3.new(1, 1, 1) or Theme.Row
-    nav.button.BackgroundTransparency = active and 0 or 1
+    nav.bar.Visible = active
+    nav.button.BackgroundColor3 = active and Theme.Accent or Theme.Row
+    nav.button.BackgroundTransparency = active and 0.86 or 1
     nav.stroke.Transparency = 1
-    nav.title.TextColor3 = active and Theme.AccentInk or Theme.Text
-    nav.glyph.ImageColor3 = active and Theme.AccentInk or Theme.Sub
-    if nav.desc then nav.desc.TextColor3 = active and Theme.AccentInk:Lerp(Theme.Accent, 0.3) or Theme.Faint end
+    nav.title.TextColor3 = Theme.Text
+    nav.glyph.ImageColor3 = active and Theme.Accent or Theme.Sub
+    if nav.desc then nav.desc.TextColor3 = active and Theme.Sub or Theme.Faint end
 end
 
 function Kit:tab(section, title, iconName, desc, order)
@@ -893,15 +987,16 @@ function Kit:row(parent, tab, spec, controlWidth, defaultIcon, onClick)
     local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, hasDesc and 48 or 38), Parent = parent })
     round(row, 8)
     outline(row)
-    local textWidth = -(controlWidth + 52)
+    local scaled = controlWidth < 1
+    local textScale, textOffset = scaled and (1 - controlWidth) or 1, scaled and -56 or -(controlWidth + 56)
     label(row, {
         Text = title, FontFace = FONT.bold, TextColor3 = spec.Danger and Role.Danger or Role.Text,
-        Position = UDim2.fromOffset(36, hasDesc and 9 or 11), Size = UDim2.new(1, textWidth, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd,
+        Position = UDim2.fromOffset(36, hasDesc and 9 or 11), Size = UDim2.new(textScale, textOffset, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     if hasDesc then
         label(row, {
             Text = tostring(desc or ""), FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub,
-            Position = UDim2.fromOffset(36, 27), Size = UDim2.new(1, textWidth, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+            Position = UDim2.fromOffset(36, 27), Size = UDim2.new(textScale, textOffset, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
         })
     end
     icon(row, iconImage(spec.Icon, defaultIcon), {
@@ -914,7 +1009,7 @@ function Kit:row(parent, tab, spec, controlWidth, defaultIcon, onClick)
     if onClick then sense.MouseButton1Click:Connect(onClick) end
     local control = create("Frame", {
         BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
-        Size = UDim2.fromOffset(controlWidth, 30), ZIndex = 3, Parent = row,
+        Size = scaled and UDim2.new(controlWidth, 0, 0, 30) or UDim2.fromOffset(controlWidth, 30), ZIndex = 3, Parent = row,
     })
     table.insert(tab.rows, { frame = row, box = parent, key = string.lower(title .. " " .. tostring(desc or "")) })
     return row, control
@@ -927,10 +1022,10 @@ function Kit:collapseButton(header, list)
     })
     round(button, 6)
     outline(button, Role.FieldLine)
-    local glyph = icon(button, "minus", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(12, 12), ImageColor3 = Role.Text })
+    local glyph = icon(button, "chevron-down", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(12, 12), ImageColor3 = Role.Text })
     button.MouseButton1Click:Connect(function()
         list.Visible = not list.Visible
-        glyph.Image = iconImage(list.Visible and "minus" or "plus")
+        tween(glyph, { Rotation = list.Visible and 0 or -90 })
     end)
 end
 
@@ -1088,6 +1183,8 @@ end
 function Kit:setTheme(baseName, accentName)
     applyTheme(baseName, accentName)
     saveTheme()
+    local swatches = self.themeHandles
+    if swatches then swatches.base.Value, swatches.accent.Value = Theme.base, Theme.accent end
     self:repaint()
 end
 
@@ -1100,16 +1197,35 @@ local function setTheme(baseName, accentName)
     repaintInstances()
 end
 
+local function paintBaseChip(name, chip)
+    local base = BASES[name]
+    chip.button.BackgroundColor3 = base.Bg
+    chip.dot.BackgroundColor3 = base.Light and base.Text or base.Sub
+end
+
+local function paintAccentChip(name, chip)
+    chip.button.BackgroundColor3 = ACCENTS[name]
+end
+
+-- หน้าตั้งค่า theme: preset + เลือกพื้นหลัง / สีเน้นด้วยการกด
 function Kit:addAppearanceBox(tab)
-    local box = self:group(tab, "Appearance")
+    local box = self:group(tab, "Theme Studio")
     box:Dropdown({
-        Title = "Theme", Desc = "สีพื้นหลังของหน้าต่าง", Icon = "palette", Values = BASE_ORDER, Value = Theme.base,
-        Callback = function(name) self:setTheme(name, Theme.accent) end,
+        Title = "Preset", Desc = "ชุดสีสำเร็จรูป", Icon = "sparkles", Values = PRESET_ORDER, Value = "Nexara",
+        Callback = function(name) self:setTheme(PRESETS[name][1], PRESETS[name][2]) end,
     })
-    box:Dropdown({
-        Title = "Accent Color", Desc = "สีเน้นของปุ่ม แถบเลือก และ slider", Icon = "sparkles", Values = ACCENT_ORDER, Value = Theme.accent,
-        Callback = function(name) self:setTheme(Theme.base, name) end,
-    })
+    self.themeHandles = {
+        base = box:Swatches({
+            Title = "Background", Icon = "monitor", Values = BASE_ORDER, Value = Theme.base,
+            ChipSize = UDim2.fromOffset(38, 24), Paint = paintBaseChip,
+            Callback = function(name) self:setTheme(name, Theme.accent) end,
+        }),
+        accent = box:Swatches({
+            Title = "Accent", Icon = "palette", Values = ACCENT_ORDER, Value = Theme.accent,
+            ChipSize = UDim2.fromOffset(22, 22), Circle = true, Paint = paintAccentChip,
+            Callback = function(name) self:setTheme(Theme.base, name) end,
+        }),
+    }
     box:Slider({
         Title = "UI Scale", Desc = "ย่อ / ขยายหน้าต่าง", Step = 0.05, Value = { Min = 0.55, Max = 1.3, Default = self.baseScale },
         Callback = function(value)
