@@ -1392,6 +1392,10 @@ function BoxCompat:AddInput(name, placeholder, default, callback)
     return handle.box
 end
 
+function BoxCompat:AddLabel(text)
+    return self.group:Button({ Title = tostring(text or ""), Icon = "info" }).row
+end
+
 function BoxCompat:AddActionRow(title, subtitle, iconAsset, callback)
     return self.group:Button({ Title = title, Desc = subtitle or "", KeepDesc = true, Icon = iconAsset, Callback = callback }).row
 end
