@@ -9,8 +9,23 @@ local HttpService = game:GetService("HttpService")
 local genv = (getgenv and getgenv()) or _G
 local player = Players.LocalPlayer
 
+-- ชื่อที่แสดงใน UI: เหลือหัว 2 ตัว ท้าย 1 ตัว ตรงกลางเป็น x (เช่น POWERCOMP -> POxxxxxxP)
+local NAME_KEEP_HEAD, NAME_KEEP_TAIL, NAME_MASK_CHAR = 2, 1, "x"
+
+local function maskName(name)
+    local length = utf8.len(name) or #name
+    if length <= NAME_KEEP_HEAD + NAME_KEEP_TAIL then
+        return string.sub(name, 1, 1) .. string.rep(NAME_MASK_CHAR, math.max(length - 1, 2))
+    end
+    local headEnd = utf8.offset(name, NAME_KEEP_HEAD + 1) - 1
+    local tailStart = utf8.offset(name, length - NAME_KEEP_TAIL + 1)
+    local hidden = length - NAME_KEEP_HEAD - NAME_KEEP_TAIL
+    return string.sub(name, 1, headEnd) .. string.rep(NAME_MASK_CHAR, hidden) .. string.sub(name, tailStart)
+end
+
 local DEFAULT_LOGO = "rbxassetid://90559595473272"
-local THEME_FILE = "NexaraUI_theme.json"
+local THEME_FILE = "NexaraUI_theme_v2.json"
+local SPLASH_SECONDS = 1.7
 local WINDOW_SIZE = Vector2.new(780, 520)
 local SIDEBAR_WIDTH = 170
 local TOPBAR_HEIGHT = 56
@@ -49,6 +64,7 @@ local function iconImage(icon, fallback)
 end
 
 local BASES = {
+    Void = { Bg = rgb(7, 7, 9), Card = rgb(12, 12, 15), CardLine = rgb(30, 30, 36), Row = rgb(16, 16, 20), RowLine = rgb(33, 33, 40), Hover = rgb(24, 24, 29), Field = rgb(19, 19, 24), FieldLine = rgb(44, 44, 52), Off = rgb(38, 38, 45), Text = rgb(244, 244, 247), Sub = rgb(150, 150, 161), Faint = rgb(96, 96, 107), Light = false },
     Midnight = { Bg = rgb(10, 10, 10), Card = rgb(13, 13, 13), CardLine = rgb(34, 34, 34), Row = rgb(18, 18, 18), RowLine = rgb(38, 38, 38), Hover = rgb(25, 25, 25), Field = rgb(22, 22, 22), FieldLine = rgb(44, 44, 44), Off = rgb(32, 32, 32), Text = rgb(242, 242, 242), Sub = rgb(140, 140, 140), Faint = rgb(92, 92, 92), Light = false },
     Graphite = { Bg = rgb(18, 18, 20), Card = rgb(22, 22, 25), CardLine = rgb(40, 40, 45), Row = rgb(28, 28, 32), RowLine = rgb(46, 46, 52), Hover = rgb(35, 35, 40), Field = rgb(33, 33, 38), FieldLine = rgb(54, 54, 60), Off = rgb(44, 44, 50), Text = rgb(240, 240, 243), Sub = rgb(146, 146, 156), Faint = rgb(98, 98, 108), Light = false },
     Navy = { Bg = rgb(8, 11, 19), Card = rgb(11, 15, 26), CardLine = rgb(28, 36, 56), Row = rgb(16, 21, 35), RowLine = rgb(33, 42, 64), Hover = rgb(22, 28, 45), Field = rgb(20, 26, 42), FieldLine = rgb(40, 50, 76), Off = rgb(30, 38, 60), Text = rgb(236, 240, 248), Sub = rgb(136, 148, 172), Faint = rgb(88, 100, 124), Light = false },
@@ -57,22 +73,22 @@ local BASES = {
     Mocha = { Bg = rgb(15, 12, 10), Card = rgb(20, 16, 13), CardLine = rgb(44, 36, 30), Row = rgb(27, 22, 18), RowLine = rgb(50, 41, 34), Hover = rgb(35, 29, 24), Field = rgb(32, 26, 21), FieldLine = rgb(60, 49, 41), Off = rgb(44, 36, 30), Text = rgb(244, 238, 232), Sub = rgb(162, 146, 132), Faint = rgb(110, 98, 88), Light = false },
     Paper = { Bg = rgb(242, 242, 240), Card = rgb(250, 250, 248), CardLine = rgb(224, 224, 220), Row = rgb(255, 255, 255), RowLine = rgb(228, 228, 224), Hover = rgb(244, 244, 241), Field = rgb(246, 246, 244), FieldLine = rgb(220, 220, 216), Off = rgb(222, 222, 218), Text = rgb(24, 24, 26), Sub = rgb(110, 110, 116), Faint = rgb(160, 160, 166), Light = true },
 }
-local BASE_ORDER = { "Midnight", "Graphite", "Navy", "Forest", "Wine", "Mocha", "Paper" }
+local BASE_ORDER = { "Void", "Midnight", "Graphite", "Navy", "Forest", "Wine", "Mocha", "Paper" }
 
 local ACCENTS = {
-    Amber = rgb(245, 165, 36), Orange = rgb(249, 115, 22), Crimson = rgb(220, 38, 38), Rose = rgb(244, 63, 94),
+    Starlight = rgb(236, 238, 245), Amber = rgb(245, 165, 36), Orange = rgb(249, 115, 22), Crimson = rgb(220, 38, 38), Rose = rgb(244, 63, 94),
     Pink = rgb(236, 72, 153), Fuchsia = rgb(192, 38, 211), Violet = rgb(139, 92, 246), Indigo = rgb(99, 102, 241),
     Blue = rgb(59, 130, 246), Sky = rgb(14, 165, 233), Cyan = rgb(6, 182, 212), Teal = rgb(20, 184, 166),
     Emerald = rgb(16, 185, 129), Lime = rgb(132, 204, 22), Gold = rgb(234, 179, 8), Silver = rgb(203, 213, 225),
 }
-local ACCENT_ORDER = { "Amber", "Orange", "Crimson", "Rose", "Pink", "Fuchsia", "Violet", "Indigo", "Blue", "Sky", "Cyan", "Teal", "Emerald", "Lime", "Gold", "Silver" }
-local DARK_INK = { Lime = true, Gold = true, Silver = true }
+local ACCENT_ORDER = { "Starlight", "Amber", "Orange", "Crimson", "Rose", "Pink", "Fuchsia", "Violet", "Indigo", "Blue", "Sky", "Cyan", "Teal", "Emerald", "Lime", "Gold", "Silver" }
+local DARK_INK = { Starlight = true, Lime = true, Gold = true, Silver = true }
 
 local PRESETS = {
-    Nexara = { "Navy", "Violet" }, Ocean = { "Navy", "Sky" }, Sakura = { "Wine", "Pink" }, Matcha = { "Forest", "Emerald" },
+    Nexara = { "Void", "Starlight" }, Cosmos = { "Navy", "Violet" }, Ocean = { "Navy", "Sky" }, Sakura = { "Wine", "Pink" }, Matcha = { "Forest", "Emerald" },
     Latte = { "Mocha", "Gold" }, Ember = { "Midnight", "Amber" }, Mono = { "Graphite", "Silver" }, Daylight = { "Paper", "Blue" },
 }
-local PRESET_ORDER = { "Nexara", "Ocean", "Sakura", "Matcha", "Latte", "Ember", "Mono", "Daylight" }
+local PRESET_ORDER = { "Nexara", "Cosmos", "Ocean", "Sakura", "Matcha", "Latte", "Ember", "Mono", "Daylight" }
 
 local Theme = {}
 local Painted = setmetatable({}, { __mode = "k" })
@@ -85,8 +101,8 @@ local Role = setmetatable({}, {
 })
 
 local function applyTheme(baseName, accentName)
-    Theme.base = BASES[baseName] and baseName or "Navy"
-    Theme.accent = ACCENTS[accentName] and accentName or "Violet"
+    Theme.base = BASES[baseName] and baseName or "Void"
+    Theme.accent = ACCENTS[accentName] and accentName or "Starlight"
     for key, color in BASES[Theme.base] do Theme[key] = color end
     local accent = ACCENTS[Theme.accent]
     Theme.Accent = accent
@@ -96,7 +112,7 @@ local function applyTheme(baseName, accentName)
     Theme.Knob = rgb(255, 255, 255)
     Theme.Danger = rgb(239, 84, 84)
     Theme.Online = rgb(74, 222, 128)
-    Theme.Mention = rgb(239, 84, 84)
+    Theme.Mention = Theme.Sub:Lerp(accent, 0.45)
 end
 
 local function loadSavedTheme()
@@ -123,6 +139,7 @@ local FONT = {
     medium = Font.new(SANS, Enum.FontWeight.Medium),
     semibold = Font.new(SANS, Enum.FontWeight.SemiBold),
     bold = Font.new(SANS, Enum.FontWeight.Bold),
+    serif = Font.fromEnum(Enum.Font.Bodoni),
 }
 local FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SMOOTH = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -205,6 +222,62 @@ local function hex(color)
     return string.format("#%02X%02X%02X", color.R * 255, color.G * 255, color.B * 255)
 end
 
+-- ชื่อแบรนด์แบบเว้นตัวอักษร (N E X A R A) เฉพาะชื่อสั้นภาษาอังกฤษ
+local function spaced(text)
+    text = string.upper(tostring(text or ""))
+    if #text > 10 or text:find("[^%w ]") then return text end
+    return (text:gsub("(%w)", "%1 "):gsub("%s+$", ""))
+end
+
+local function fadeKeys(edge)
+    return NumberSequence.new({ NumberSequenceKeypoint.new(0, edge), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, edge) })
+end
+
+-- เส้นคั่นแบบแสงจางหัวท้าย
+local function fadeLine(parent, position, size, rotation)
+    local line = create("Frame", { BackgroundColor3 = Role.Text, BackgroundTransparency = 0.84, BorderSizePixel = 0, Position = position, Size = size, Parent = parent })
+    create("UIGradient", { Rotation = rotation or 0, Transparency = fadeKeys(1), Parent = line })
+    return line
+end
+
+-- จุดดาวจางๆ บางดวงกระพริบด้วย tween วนซ้ำ (เก็บ tween ไว้ใน maid ให้หยุดตอน unload)
+local function starfield(parent, count, zIndex, maid)
+    local field = create("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = zIndex, Parent = parent })
+    local rng = Random.new()
+    for index = 1, count do
+        local size = rng:NextNumber() < 0.18 and 2 or 1
+        local star = create("Frame", {
+            BackgroundColor3 = Role.Text, BackgroundTransparency = rng:NextNumber(0.5, 0.88), BorderSizePixel = 0, ZIndex = zIndex,
+            Position = UDim2.fromScale(rng:NextNumber(0.02, 0.98), rng:NextNumber(0.02, 0.98)), Size = UDim2.fromOffset(size, size), Parent = field,
+        })
+        if index % 4 == 0 then
+            local info = TweenInfo.new(rng:NextNumber(1.6, 3.4), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, rng:NextNumber(0, 2))
+            local twinkle = TweenService:Create(star, info, { BackgroundTransparency = 0.97 })
+            maid:give(twinkle)
+            twinkle:Play()
+        end
+    end
+    return field
+end
+
+-- วงโคจรรอบโลโก้: เส้นขอบโชว์แค่ส่วนโค้ง แล้วหมุนวนด้วย tween
+local function orbit(parent, scale, zIndex, maid, seconds)
+    local ring = create("Frame", {
+        BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(scale, scale), ZIndex = zIndex, Parent = parent,
+    })
+    round(ring, 999)
+    local stroke = create("UIStroke", { Color = Role.Accent, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ring })
+    create("UIGradient", {
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 1), NumberSequenceKeypoint.new(1, 1) }),
+        Parent = stroke,
+    })
+    local spin = TweenService:Create(ring, TweenInfo.new(seconds or 6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 })
+    maid:give(spin)
+    spin:Play()
+    return ring
+end
+
 local function titleCase(text)
     text = tostring(text or "")
     if text:match("%l") or not text:match("%u") then return text end
@@ -231,8 +304,12 @@ end
 
 function Maid:clean()
     for _, job in self.tasks do
-        if typeof(job) == "RBXScriptConnection" then job:Disconnect()
-        elseif typeof(job) == "Instance" then job:Destroy() end
+        if typeof(job) == "RBXScriptConnection" then
+            job:Disconnect()
+        elseif typeof(job) == "Instance" then
+            if job:IsA("TweenBase") then job:Cancel() end
+            job:Destroy()
+        end
     end
     table.clear(self.tasks)
 end
@@ -270,6 +347,13 @@ local function fieldBox(parent, className, props)
     return box, outline(box, Role.FieldLine)
 end
 
+local function cometTail(fill)
+    return create("UIGradient", {
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 0) }),
+        Parent = fill,
+    })
+end
+
 local function pulse(row)
     row.BackgroundColor3 = Theme.Accent:Lerp(Theme.Row, 0.7)
     tween(row, { BackgroundColor3 = Theme.Hover }, SMOOTH)
@@ -291,11 +375,11 @@ local function buildToggle(kit, parent, tab, spec, handle)
     local track = create("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(44, 24), Parent = control })
     round(track, 12)
     local stroke = outline(track, Role.FieldLine)
-    local knob = create("Frame", { BackgroundColor3 = Role.Knob, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(18, 18), Parent = track })
+    local knob = create("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(18, 18), Parent = track })
     round(knob, 9)
     handle.render = function(on, instant)
         animate(track, { BackgroundColor3 = on and Theme.Accent or Theme.Off }, instant)
-        animate(knob, { Position = UDim2.new(0, on and 23 or 3, 0.5, 0) }, instant)
+        animate(knob, { Position = UDim2.new(0, on and 23 or 3, 0.5, 0), BackgroundColor3 = on and Theme.AccentInk or Theme.Sub }, instant)
         stroke.Transparency = on and 1 or 0
     end
     handle.render(handle.Value, true)
@@ -368,8 +452,11 @@ local function sliderParts(row, control)
     round(bar, 2)
     local fill = create("Frame", { BackgroundColor3 = Role.Accent, Size = UDim2.fromScale(0, 1), Parent = bar })
     round(fill, 2)
+    cometTail(fill)
     local knob = create("Frame", { BackgroundColor3 = Role.Accent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(14, 14), Parent = bar })
     round(knob, 7)
+    local halo = outline(knob, Role.Accent, 0.6)
+    halo.Thickness = 3
     return { valueText = valueText, hit = hit, bar = bar, fill = fill, knob = knob }
 end
 
@@ -441,6 +528,7 @@ local function buildProgress(kit, parent, tab, spec, handle)
     round(bar, 3)
     local fill = create("Frame", { BackgroundColor3 = Role.Accent, Size = UDim2.fromScale(0, 1), Parent = bar })
     round(fill, 3)
+    cometTail(fill)
     handle.render = function(value)
         local amount, text = value, nil
         if type(value) == "table" then amount, text = value[1], value[2] end
@@ -590,54 +678,73 @@ function Kit:captureKey(onKey)
     end)
 end
 
-function Kit:windowButton(parent, iconName, offsetX, onClick)
+-- ปุ่มมุมขวาบนแบบโปร่ง: hover แล้วค่อยมีพื้น (ปุ่มปิดเป็นสีแดง)
+function Kit:windowButton(parent, iconName, offsetX, onClick, danger)
     local button = create("TextButton", {
-        Text = "", AutoButtonColor = false, BackgroundColor3 = Role.Row, AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, offsetX, 0.5, 0), Size = UDim2.fromOffset(30, 30), Parent = parent,
+        Text = "", AutoButtonColor = false, BackgroundColor3 = danger and Role.Danger or Role.Hover, BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, offsetX, 0.5, 0), Size = UDim2.fromOffset(30, 30), Parent = parent,
     })
-    round(button, 8)
-    outline(button, Role.FieldLine)
-    local glyph = icon(button, iconName, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageColor3 = Role.Text })
-    button.MouseEnter:Connect(function() tween(button, { BackgroundColor3 = Theme.Hover }) end)
-    button.MouseLeave:Connect(function() tween(button, { BackgroundColor3 = Theme.Row }) end)
+    round(button, 15)
+    local stroke = outline(button, Role.FieldLine, 0.3)
+    local glyph = icon(button, iconName, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageColor3 = Role.Sub })
+    button.MouseEnter:Connect(function()
+        tween(button, { BackgroundTransparency = danger and 0.2 or 0 })
+        tween(glyph, { ImageColor3 = danger and Color3.new(1, 1, 1) or Theme.Text })
+        stroke.Transparency = 1
+    end)
+    button.MouseLeave:Connect(function()
+        tween(button, { BackgroundTransparency = 1 })
+        tween(glyph, { ImageColor3 = Theme.Sub })
+        stroke.Transparency = 0.3
+    end)
     button.MouseButton1Click:Connect(onClick)
     return button, glyph
+end
+
+function Kit:logoBadge(parent, size, props)
+    local merged = {
+        Image = self.logo, BackgroundColor3 = Role.Bg, ScaleType = Enum.ScaleType.Crop,
+        Size = UDim2.fromOffset(size, size), Parent = parent,
+    }
+    for key, value in props or {} do merged[key] = value end
+    local badge = create("ImageLabel", merged)
+    round(badge, 999)
+    return badge
 end
 
 function Kit:buildBrand(side, opts)
     local grip = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 70), Parent = side })
     self:makeDraggable(grip, self.main)
-    local box = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(40, 40), Parent = side })
-    round(box, 10)
-    outline(box)
-    create("ImageLabel", {
-        Image = self.logo, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Parent = box,
-    })
-    label(side, { Text = self.title, FontFace = FONT.bold, TextSize = 15, Position = UDim2.fromOffset(64, 19), Size = UDim2.new(1, -72, 0, 18) })
+    local badge = self:logoBadge(side, 40, { Position = UDim2.fromOffset(14, 15) })
+    outline(badge, Role.Text, 0.82)
     label(side, {
-        Text = opts.subtitle or "", FontFace = FONT.medium, TextSize = 11, TextColor3 = Role.Sub,
-        Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -72, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = spaced(self.title), FontFace = FONT.serif, TextSize = 17, Position = UDim2.fromOffset(64, 16),
+        Size = UDim2.new(1, -70, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd,
     })
-    divider(side, UDim2.fromOffset(14, 70), UDim2.new(1, -28, 0, 1))
     label(side, {
-        Text = "NAVIGATION", FontFace = FONT.semibold, TextSize = 10, TextColor3 = Role.Sub,
+        Text = opts.subtitle or "", FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub,
+        Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -70, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    fadeLine(side, UDim2.fromOffset(14, 70), UDim2.new(1, -28, 0, 1))
+    label(side, {
+        Text = "NAVIGATION", FontFace = FONT.semibold, TextSize = 9, TextColor3 = Role.Faint,
         Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 12),
     })
 end
 
 function Kit:buildUserCard(side, opts)
     local card = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.new(0, 10, 1, -92), Size = UDim2.new(1, -20, 0, 52), Parent = side })
-    round(card, 10)
+    round(card, 12)
     outline(card)
     local avatar = create("ImageLabel", { BackgroundColor3 = Role.Field, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(32, 32), Parent = card })
     round(avatar, 16)
+    outline(avatar, Role.Accent, 0.55)
     label(card, {
-        Text = player.DisplayName, FontFace = FONT.bold, TextSize = 12, Position = UDim2.fromOffset(50, 10),
+        Text = maskName(player.DisplayName), FontFace = FONT.bold, TextSize = 12, Position = UDim2.fromOffset(50, 10),
         Size = UDim2.new(1, -58, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     label(card, {
-        Text = "@" .. player.Name, FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Mention,
+        Text = "@" .. maskName(player.Name), FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Mention,
         Position = UDim2.fromOffset(50, 28), Size = UDim2.new(1, -58, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     label(side, {
@@ -652,7 +759,7 @@ end
 
 function Kit:buildSidebar(opts)
     local side = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, SIDEBAR_WIDTH, 1, 0), Parent = self.main })
-    divider(side, UDim2.new(1, 0, 0, 0), UDim2.new(0, 1, 1, 0))
+    fadeLine(side, UDim2.new(1, 0, 0, 0), UDim2.new(0, 1, 1, 0), 90)
     self:buildBrand(side, opts)
     self.nav = create("ScrollingFrame", {
         BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 102), Size = UDim2.new(1, 0, 1, -202),
@@ -665,6 +772,12 @@ function Kit:buildSidebar(opts)
 end
 
 function Kit:buildStatus(bar)
+    local pill = create("Frame", {
+        BackgroundColor3 = Role.Row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -122, 0.5, 0),
+        Size = UDim2.fromOffset(150, 28), ZIndex = 0, Parent = bar,
+    })
+    round(pill, 14)
+    outline(pill, Role.FieldLine, 0.2)
     self.fpsLabel = label(bar, {
         RichText = true, Text = "FPS", FontFace = FONT.bold, TextSize = 11, TextColor3 = Role.Sub,
         AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -208, 0.5, 0), Size = UDim2.fromOffset(64, 16),
@@ -687,31 +800,37 @@ function Kit:buildTopbar()
     local bar = create("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -left, 0, TOPBAR_HEIGHT), Parent = self.main })
     self:makeDraggable(bar, self.main)
     local search = create("Frame", { BackgroundColor3 = Role.Row, Position = UDim2.fromOffset(18, 11), Size = UDim2.new(1, -310, 0, 34), Parent = bar })
-    round(search, 10)
-    outline(search, Role.FieldLine)
+    round(search, 17)
+    local searchStroke = outline(search, Role.FieldLine)
     icon(search, "search", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), ImageColor3 = Role.Faint })
     self.searchBox = create("TextBox", {
         BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -72, 1, 0), Text = "",
         FontFace = FONT.medium, TextSize = 12, TextColor3 = Role.Text, PlaceholderText = "Search features…",
         PlaceholderColor3 = Role.Faint, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, Parent = search,
     })
-    self.searchBox:GetPropertyChangedSignal("Text"):Connect(function() self:applySearch(self.searchBox.Text) end)
+    self.searchBox:GetPropertyChangedSignal("Text"):Connect(function() self:queueSearch() end)
+    self.searchBox.Focused:Connect(function() tween(searchStroke, { Color = Theme.Accent }) end)
+    self.searchBox.FocusLost:Connect(function() tween(searchStroke, { Color = Theme.FieldLine }) end)
     self:buildStatus(bar)
     self:windowButton(bar, "minus", -86, function() self:setVisible(false) end)
     self:windowButton(bar, "square", -50, function() self:toggleMaximize() end)
-    self:windowButton(bar, "x", -14, function() self:unload() end)
+    self:windowButton(bar, "x", -14, function() self:unload() end, true)
 end
 
 function Kit:buildContent()
     local left = SIDEBAR_WIDTH + 1
-    divider(self.main, UDim2.fromOffset(left, TOPBAR_HEIGHT), UDim2.new(1, -left, 0, 1))
-    self.headerTitle = label(self.main, { FontFace = FONT.bold, TextSize = 15, Position = UDim2.fromOffset(left + 20, TOPBAR_HEIGHT + 11), Size = UDim2.new(1, -left - 40, 0, 18) })
+    fadeLine(self.main, UDim2.fromOffset(left, TOPBAR_HEIGHT), UDim2.new(1, -left, 0, 1))
+    icon(self.main, "sparkles", {
+        AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(left + 20, TOPBAR_HEIGHT + 20),
+        Size = UDim2.fromOffset(15, 15), ImageColor3 = Role.Accent,
+    })
+    self.headerTitle = label(self.main, { FontFace = FONT.bold, TextSize = 15, Position = UDim2.fromOffset(left + 42, TOPBAR_HEIGHT + 11), Size = UDim2.new(1, -left - 62, 0, 18) })
     self.headerDesc = label(self.main, {
-        FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub, Position = UDim2.fromOffset(left + 20, TOPBAR_HEIGHT + 30),
-        Size = UDim2.new(1, -left - 40, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
+        FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub, Position = UDim2.fromOffset(left + 42, TOPBAR_HEIGHT + 30),
+        Size = UDim2.new(1, -left - 62, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     local top = TOPBAR_HEIGHT + HEADER_HEIGHT
-    divider(self.main, UDim2.fromOffset(left, top), UDim2.new(1, -left, 0, 1))
+    fadeLine(self.main, UDim2.fromOffset(left, top), UDim2.new(1, -left, 0, 1))
     self.pages = create("Frame", {
         BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(left, top + 1),
         Size = UDim2.new(1, -left, 1, -(top + 1)), Parent = self.main,
@@ -783,20 +902,24 @@ function Kit:buildToasts()
     stack(self.toastHolder, 8).VerticalAlignment = Enum.VerticalAlignment.Bottom
 end
 
+-- ปุ่มลอย: โลโก้วงกลม + วงโคจรหมุนรอบ
 function Kit:buildToggleButton()
     local button = create("ImageButton", {
-        AutoButtonColor = false, BackgroundColor3 = Role.Card, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0, 48, 0.5, 0), Size = UDim2.fromOffset(48, 48), Parent = self.gui,
+        AutoButtonColor = false, Image = self.logo, ScaleType = Enum.ScaleType.Crop, BackgroundColor3 = Role.Bg,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 48, 0.5, 0), Size = UDim2.fromOffset(50, 50), Parent = self.gui,
     })
-    round(button, 12)
-    local ring = outline(button, Role.Accent, 0.35)
-    ring.Thickness = 1.5
-    create("ImageLabel", {
-        Image = self.logo, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.64, 0.64), Parent = button,
-    })
-    button.MouseEnter:Connect(function() tween(ring, { Transparency = 0 }) end)
-    button.MouseLeave:Connect(function() tween(ring, { Transparency = 0.35 }) end)
+    round(button, 999)
+    local ring = outline(button, Role.Text, 0.75)
+    orbit(button, 1.24, 1, self.maid, 7)
+    local grow = create("UIScale", { Parent = button })
+    button.MouseEnter:Connect(function()
+        tween(ring, { Transparency = 0.3 })
+        tween(grow, { Scale = 1.06 })
+    end)
+    button.MouseLeave:Connect(function()
+        tween(ring, { Transparency = 0.75 })
+        tween(grow, { Scale = 1 })
+    end)
     self:makeDraggable(button, button, function() self:Toggle() end)
     self.toggleButton = button
 end
@@ -837,11 +960,22 @@ function Kit:buildShell(opts)
         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(WINDOW_SIZE.X, WINDOW_SIZE.Y), BackgroundColor3 = Role.Bg, Parent = self.gui,
     })
-    round(self.main, 14)
-    local border = outline(self.main, Role.Accent, 0.45)
+    round(self.main, 16)
+    local border = outline(self.main, Role.Text, 0)
     border.Thickness = 1.2
+    create("UIGradient", {
+        Rotation = 35,
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.5, 0.92), NumberSequenceKeypoint.new(1, 0.55) }),
+        Parent = border,
+    })
     self.baseScale = fitScale()
     self.scale = create("UIScale", { Scale = self.baseScale, Parent = self.main })
+    self.stars = starfield(self.main, 46, 0, self.maid)
+    self.watermark = create("ImageLabel", {
+        Image = self.logo, BackgroundTransparency = 1, ImageTransparency = 0.93, ScaleType = Enum.ScaleType.Fit,
+        AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(230, 230), ZIndex = 0, Parent = self.main,
+    })
+    self:paintBackdrop()
     self:buildSidebar(opts)
     self:buildTopbar()
     self:buildContent()
@@ -931,9 +1065,14 @@ function Kit:navButton(tab, order)
     })
     local desc = hasDesc and label(button, {
         Text = tab.desc, FontFace = FONT.medium, TextSize = 9, Position = UDim2.fromOffset(40, 24),
-        Size = UDim2.new(1, -46, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
+        Size = UDim2.new(1, -60, 0, 12), TextTruncate = Enum.TextTruncate.AtEnd,
     }) or nil
-    tab.nav = { button = button, stroke = stroke, bar = bar, glyph = glyph, title = title, desc = desc }
+    title.Size = UDim2.new(1, -60, 0, 15)
+    local spark = icon(button, "sparkles", {
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(11, 11),
+        ImageColor3 = Role.Accent, Visible = false,
+    })
+    tab.nav = { button = button, stroke = stroke, bar = bar, glyph = glyph, title = title, desc = desc, spark = spark }
     button.MouseEnter:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 0 }); stroke.Transparency = 0 end end)
     button.MouseLeave:Connect(function() if self.current ~= tab then tween(button, { BackgroundTransparency = 1 }); stroke.Transparency = 1 end end)
     button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
@@ -943,8 +1082,9 @@ end
 function Kit:paintNav(tab, active)
     local nav = tab.nav
     nav.bar.Visible = active
+    nav.spark.Visible = active
     nav.button.BackgroundColor3 = active and Theme.Accent or Theme.Row
-    nav.button.BackgroundTransparency = active and 0.86 or 1
+    nav.button.BackgroundTransparency = active and 0.9 or 1
     nav.stroke.Transparency = 1
     nav.title.TextColor3 = Theme.Text
     nav.glyph.ImageColor3 = active and Theme.Accent or Theme.Sub
@@ -992,7 +1132,7 @@ function Kit:row(parent, tab, spec, controlWidth, defaultIcon, onClick)
     local title, desc = tostring(spec.Title or ""), spec.Desc
     local hasDesc = spec.KeepDesc or (desc ~= nil and desc ~= "")
     local row = create("Frame", { BackgroundColor3 = Role.Row, Size = UDim2.new(1, 0, 0, hasDesc and 48 or 38), Parent = parent })
-    round(row, 8)
+    round(row, 10)
     outline(row)
     local scaled = controlWidth < 1
     local textScale, textOffset = scaled and (1 - controlWidth) or 1, scaled and -56 or -(controlWidth + 56)
@@ -1042,14 +1182,20 @@ function Kit:buildGroup(group, column)
         BackgroundColor3 = Role.Card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
         LayoutOrder = group.order, Parent = column,
     })
-    round(card, 12)
+    round(card, 14)
     outline(card, Role.CardLine)
     pad(card, 10, 10)
     stack(card, 8)
     local header = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26), Parent = card })
+    local dot = create("Frame", {
+        BackgroundColor3 = Role.Accent, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0),
+        Size = UDim2.fromOffset(5, 5), Parent = header,
+    })
+    round(dot, 3)
+    outline(dot, Role.Accent, 0.65).Thickness = 2
     label(header, {
-        Text = titleCase(group.title), FontFace = FONT.bold, TextSize = 13, Position = UDim2.fromOffset(4, 0),
-        Size = UDim2.new(1, -36, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = titleCase(group.title), FontFace = FONT.bold, TextSize = 13, Position = UDim2.fromOffset(18, 0),
+        Size = UDim2.new(1, -50, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
     })
     local list = create("Frame", {
         BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = card,
@@ -1104,12 +1250,24 @@ function Kit:SelectTab(target)
     end
     self:buildPage(tab)
     self.current = tab
+    tab.page.Position = UDim2.fromOffset(0, 8)
     tab.page.Visible = true
+    tween(tab.page, { Position = UDim2.new() }, SMOOTH)
     self:paintNav(tab, true)
     self.headerTitle.Text = tab.title
     self.headerDesc.Text = tab.desc or ""
     self.searchBox.Text = ""
     self:applySearch("")
+end
+
+-- รอพิมพ์หยุด ~0.1 วิ ค่อยกรอง (ไม่สแกนทุกแถวทุกตัวอักษร)
+function Kit:queueSearch()
+    self.searchToken = (self.searchToken or 0) + 1
+    local token = self.searchToken
+    task.delay(0.1, function()
+        if self.searchToken ~= token or self.destroyed then return end
+        self:applySearch(self.searchBox.Text)
+    end)
 end
 
 function Kit:applySearch(query)
@@ -1127,8 +1285,15 @@ function Kit:applySearch(query)
     end
 end
 
+-- ดาว/ลายน้ำโลโก้ซ่อนตอนใช้พื้นสว่าง (จะเห็นเป็นจุดดำ/กรอบเทา)
+function Kit:paintBackdrop()
+    if self.stars then self.stars.Visible = not Theme.Light end
+    if self.watermark then self.watermark.Visible = not Theme.Light end
+end
+
 function Kit:repaint()
     repaintInstances()
+    self:paintBackdrop()
     for _, handle in self.handles do
         if handle.render and handle.Value ~= nil then handle.render(handle.Value, true) end
     end
@@ -1136,28 +1301,41 @@ function Kit:repaint()
     self:renderFps()
 end
 
+-- toast: โลโก้ + หัวข้อ + ข้อความ และแถบเวลาที่หดลงจนหายไป
 function Kit:notify(text, duration, title)
     if self.destroyed then return end
+    duration = tonumber(duration) or 3
     self.toastOrder += 1
-    local card = create("Frame", {
-        BackgroundColor3 = Role.Card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+    local card = create("CanvasGroup", {
+        BackgroundColor3 = Role.Card, GroupTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
         LayoutOrder = self.toastOrder, Parent = self.toastHolder,
     })
-    round(card, 10)
-    outline(card, Role.Accent, 0.5)
-    pad(card, 14, 10)
-    stack(card, 3)
-    label(card, { Text = tostring(title or self.title), FontFace = FONT.bold, TextColor3 = Role.Accent, Size = UDim2.new(1, 0, 0, 15) })
+    round(card, 12)
+    outline(card, Role.CardLine)
+    pad(card, 12, 10)
+    stack(card, 6)
+    local head = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Parent = card })
+    self:logoBadge(head, 18)
+    label(head, {
+        Text = tostring(title or self.title), FontFace = FONT.bold, TextColor3 = Role.Accent,
+        Position = UDim2.fromOffset(26, 0), Size = UDim2.new(1, -26, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
+    })
     label(card, {
         Text = tostring(text), FontFace = FONT.medium, TextSize = 12, TextWrapped = true, LayoutOrder = 1,
         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
     })
+    local timer = create("Frame", { BackgroundColor3 = Role.Accent, BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 2), LayoutOrder = 2, Parent = card })
+    round(timer, 1)
+    tween(card, { GroupTransparency = 0 }, SMOOTH)
+    tween(timer, { Size = UDim2.new(0, 0, 0, 2) }, TweenInfo.new(duration, Enum.EasingStyle.Linear))
     table.insert(self.toasts, card)
     if #self.toasts > 4 then table.remove(self.toasts, 1):Destroy() end
-    task.delay(duration or 3, function()
+    task.delay(duration, function()
         local index = table.find(self.toasts, card)
-        if index then table.remove(self.toasts, index) end
-        card:Destroy()
+        if not index then return end
+        table.remove(self.toasts, index)
+        tween(card, { GroupTransparency = 1 }, SMOOTH)
+        task.delay(0.25, function() card:Destroy() end)
     end)
 end
 
@@ -1284,7 +1462,7 @@ function Kit:addDashboard(tab)
     local job = string.sub(game.JobId, 1, 8)
     server:Stat({ Title = "Place ID", Icon = "map", Value = tostring(game.PlaceId) })
     server:Stat({ Title = "Server", Icon = "globe", Value = job ~= "" and job or "studio" })
-    server:Stat({ Title = "Account", Icon = "user", Value = "@" .. player.Name })
+    server:Stat({ Title = "Account", Icon = "user", Value = "@" .. maskName(player.Name) })
     local started = os.clock()
     task.spawn(function()
         while not self.destroyed do
@@ -1324,6 +1502,76 @@ local function cleanupPrevious()
     end
 end
 
+local function splashLabel(parent, props)
+    local merged = {
+        TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0),
+        Size = UDim2.fromOffset(420, 18), ZIndex = 2,
+    }
+    for key, value in props do merged[key] = value end
+    return label(parent, merged)
+end
+
+-- หน้าโหลด: ดาว + โลโก้ + วงโคจร + ชื่อ + แถบโหลด แล้วจางหายไป
+function Kit:animateSplash(opts, splashMaid)
+    local gui = splashMaid:give(create("ScreenGui", { Name = "NexaraSplash", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1000 }))
+    local overlay = create("CanvasGroup", { BackgroundColor3 = rgb(4, 4, 6), GroupTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = gui })
+    starfield(overlay, 90, 1, splashMaid)
+    local holder = create("Frame", {
+        BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -30),
+        Size = UDim2.fromOffset(150, 150), ZIndex = 2, Parent = overlay,
+    })
+    local logo = self:logoBadge(holder, 150, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageTransparency = 1, ZIndex = 2 })
+    local grow = create("UIScale", { Scale = 0.82, Parent = holder })
+    orbit(holder, 1.16, 3, splashMaid, 4)
+    local wordmark = splashLabel(overlay, {
+        Text = spaced(self.title), FontFace = FONT.serif, TextSize = 28, TextColor3 = rgb(242, 242, 246),
+        Position = UDim2.new(0.5, 0, 0.5, 62), Size = UDim2.fromOffset(420, 32),
+    })
+    local caption = splashLabel(overlay, {
+        Text = opts.subtitle or "", FontFace = FONT.medium, TextSize = 12, TextColor3 = rgb(150, 150, 161), Position = UDim2.new(0.5, 0, 0.5, 98),
+    })
+    local track = create("Frame", {
+        BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.9, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0.5, 128), Size = UDim2.fromOffset(170, 2), ZIndex = 2, Parent = overlay,
+    })
+    local fill = create("Frame", { BackgroundColor3 = rgb(255, 255, 255), BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = 3, Parent = track })
+    cometTail(fill)
+    gui.Parent = guiParent()
+    local slow = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    tween(overlay, { GroupTransparency = 0 })
+    tween(logo, { ImageTransparency = 0 }, slow)
+    tween(grow, { Scale = 1 }, slow)
+    tween(fill, { Size = UDim2.fromScale(1, 1) }, TweenInfo.new(SPLASH_SECONDS - 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut))
+    task.wait(0.3)
+    tween(wordmark, { TextTransparency = 0 }, slow)
+    task.wait(0.15)
+    tween(caption, { TextTransparency = 0 }, slow)
+    task.wait(SPLASH_SECONDS - 0.45)
+    tween(overlay, { GroupTransparency = 1 }, SMOOTH)
+    task.wait(0.22)
+end
+
+-- เก็บของ splash ใน maid แยก แล้วล้างทุกครั้ง (แม้ animation error กลางทาง จอจะไม่ค้างดำ)
+function Kit:playSplash(opts)
+    local splashMaid = Maid.new()
+    local ok, err = pcall(self.animateSplash, self, opts, splashMaid)
+    splashMaid:clean()
+    if not ok then error(err, 0) end
+end
+
+-- ซ่อนหน้าต่างระหว่าง splash แล้วค่อยเปิด (ถ้าสคริปต์ไม่ได้สั่งปิดไว้ระหว่างนั้น)
+function Kit:introduce(opts)
+    self.main.Visible = false
+    self.toggleButton.Visible = false
+    task.spawn(function()
+        local ok, err = pcall(self.playSplash, self, opts)
+        if not ok then warn("[Nexara UI] splash: " .. tostring(err)) end
+        if self.destroyed then return end
+        self.toggleButton.Visible = true
+        if self.visible then self:setVisible(true) end
+    end)
+end
+
 local NexaraUI = { themes = BASE_ORDER, accents = ACCENT_ORDER, setTheme = setTheme, icons = ICONS }
 
 function NexaraUI.new(opts)
@@ -1339,6 +1587,10 @@ function NexaraUI.new(opts)
     kit:buildShell(opts)
     kit:bindInput()
     genv.NexaraKit = kit
+    if opts.splash ~= false and not genv.NexaraSplashShown then
+        genv.NexaraSplashShown = true
+        kit:introduce(opts)
+    end
     return kit
 end
 
@@ -1440,7 +1692,7 @@ local toastHost
 
 local function standaloneToasts()
     if toastHost and toastHost.gui.Parent then return toastHost end
-    toastHost = setmetatable({ maid = Maid.new(), title = "Nexara", toasts = {}, toastOrder = 0 }, Kit)
+    toastHost = setmetatable({ maid = Maid.new(), title = "Nexara", logo = DEFAULT_LOGO, toasts = {}, toastOrder = 0 }, Kit)
     toastHost.gui = toastHost.maid:give(create("ScreenGui", { Name = "NexaraToasts", ResetOnSpawn = false, DisplayOrder = 101 }))
     toastHost:buildToasts()
     toastHost.gui.Parent = guiParent()
@@ -1466,7 +1718,7 @@ function NexaraUI.StarHub()
         cfg = cfg or {}
         local kit = NexaraUI.new({
             title = cfg.Title or "Nexara", subtitle = cfg.SubTitle, logo = logoFrom(cfg.Logo),
-            toggleKey = cfg.ToggleKey, eager = true, guiName = "StarHubUI_Host",
+            toggleKey = cfg.ToggleKey, eager = true, guiName = "StarHubUI_Host", splash = cfg.Splash,
         })
         return setmetatable({ kit = kit, section = kit:section(), seq = 0, MainWindow = kit.main, ScreenGui = kit.gui }, WindowCompat)
     end
