@@ -244,6 +244,7 @@ end
 local function starfield(parent, count, zIndex, maid)
     local field = create("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = zIndex, Parent = parent })
     local rng = Random.new()
+    local twinkles = {}
     for index = 1, count do
         local size = rng:NextNumber() < 0.18 and 2 or 1
         local star = create("Frame", {
@@ -255,9 +256,10 @@ local function starfield(parent, count, zIndex, maid)
             local twinkle = TweenService:Create(star, info, { BackgroundTransparency = 0.97 })
             maid:give(twinkle)
             twinkle:Play()
+            table.insert(twinkles, twinkle)
         end
     end
-    return field
+    return field, twinkles
 end
 
 -- วงโคจรรอบโลโก้: เส้นขอบโชว์แค่ส่วนโค้ง แล้วหมุนวนด้วย tween
@@ -970,7 +972,7 @@ function Kit:buildShell(opts)
     })
     self.baseScale = fitScale()
     self.scale = create("UIScale", { Scale = self.baseScale, Parent = self.main })
-    self.stars = starfield(self.main, 46, 0, self.maid)
+    self.stars, self.twinkles = starfield(self.main, 46, 0, self.maid)
     self.watermark = create("ImageLabel", {
         Image = self.logo, BackgroundTransparency = 1, ImageTransparency = 0.93, ScaleType = Enum.ScaleType.Fit,
         AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(230, 230), ZIndex = 0, Parent = self.main,
@@ -1026,6 +1028,9 @@ function Kit:setVisible(on)
     self.visible = on
     self:closeDropdown()
     self.main.Visible = on
+    for _, twinkle in ipairs(self.twinkles or {}) do
+        if on then twinkle:Play() else twinkle:Pause() end
+    end
     if not on then
         self:stopFps()
         return
