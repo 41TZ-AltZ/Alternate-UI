@@ -1587,7 +1587,7 @@ function NexaraUI.new(opts)
     kit:buildShell(opts)
     kit:bindInput()
     genv.NexaraKit = kit
-    if opts.splash ~= false and not genv.NexaraSplashShown then
+    if opts.splash == true and not genv.NexaraSplashShown then
         genv.NexaraSplashShown = true
         kit:introduce(opts)
     end
