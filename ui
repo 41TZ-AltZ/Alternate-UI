@@ -714,19 +714,77 @@ function Kit:logoBadge(parent, size, props)
     return badge
 end
 
+local BRAND = {
+    WHITE = rgb(245, 248, 255), BLUE = rgb(110, 165, 255), VIOLET = rgb(176, 128, 255),
+    HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
+    SEMI = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold),
+}
+
+local function brandGradient(parent)
+    return create("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, BRAND.WHITE),
+            ColorSequenceKeypoint.new(0.5, BRAND.BLUE),
+            ColorSequenceKeypoint.new(1, BRAND.VIOLET),
+        }),
+        Parent = parent,
+    })
+end
+
+local function stripSymbols(text)
+    local kept = {}
+    for _, code in utf8.codes(text) do
+        local isSymbol = code >= 0x1F000 or (code >= 0x2190 and code <= 0x2BFF) or (code >= 0xFE00 and code <= 0xFE0F) or code == 0x200D
+        if not isSymbol then table.insert(kept, utf8.char(code)) end
+    end
+    return table.concat(kept)
+end
+
+local function shortPlaceName(fullName)
+    local cleaned = stripSymbols(fullName):gsub("%b[]", ""):gsub("%b()", "")
+    local afterDash = cleaned:match("%s%-%s*(.-)%s*$")
+    local chosen = afterDash and afterDash ~= "" and afterDash or cleaned
+    return string.upper((chosen:gsub("^%s+", ""):gsub("%s+$", "")))
+end
+
+local function placeName(target)
+    task.spawn(function()
+        local ok, product = pcall(function()
+            return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+        end)
+        if not ok then
+            warn("[Nexara] place name lookup failed:", product)
+            return
+        end
+        if type(product) == "table" and type(product.Name) == "string" and target.Parent then
+            target.Text = shortPlaceName(product.Name)
+        end
+    end)
+end
+
+function Kit:animateBrand(ring, shine)
+    self.maid:give(RunService.Heartbeat:Connect(function()
+        local phase = os.clock()
+        ring.Rotation = (phase * 90) % 360
+        shine.Offset = Vector2.new(math.sin(phase * 1.4) * 0.35, 0)
+    end))
+end
+
 function Kit:buildBrand(side, opts)
     local grip = create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 70), Parent = side })
     self:makeDraggable(grip, self.main)
     local badge = self:logoBadge(side, 40, { Position = UDim2.fromOffset(14, 15) })
-    outline(badge, Role.Text, 0.82)
-    label(side, {
-        Text = spaced(self.title), FontFace = FONT.serif, TextSize = 17, Position = UDim2.fromOffset(64, 16),
-        Size = UDim2.new(1, -70, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd,
+    local ring = brandGradient(create("UIStroke", { Color = BRAND.WHITE, Thickness = 2, Parent = badge }))
+    local title = label(side, {
+        Text = spaced(self.title), FontFace = BRAND.HEAVY, TextSize = 18, TextColor3 = BRAND.WHITE,
+        Position = UDim2.fromOffset(64, 16), Size = UDim2.new(1, -70, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd,
     })
-    label(side, {
-        Text = opts.subtitle or "", FontFace = FONT.medium, TextSize = 10, TextColor3 = Role.Sub,
+    local subtitle = label(side, {
+        Text = string.upper(opts.subtitle or ""), FontFace = BRAND.SEMI, TextSize = 9, TextColor3 = BRAND.BLUE,
         Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -70, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd,
     })
+    if not opts.subtitle or opts.subtitle == "" then placeName(subtitle) end
+    self:animateBrand(ring, brandGradient(title))
     fadeLine(side, UDim2.fromOffset(14, 70), UDim2.new(1, -28, 0, 1))
     label(side, {
         Text = "NAVIGATION", FontFace = FONT.semibold, TextSize = 9, TextColor3 = Role.Faint,
